@@ -1,12 +1,249 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>GullyRadar</title>
-  </head>
-  <body>
-    <div id="app">hi</div>
-    <script type="module" src="/src/main.js"></script>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GullyRadar 📡</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Tailwind CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: #030712; font-family: system-ui, sans-serif; }
+    #map { height: 100%; width: 100%; }
+    .glass {
+      background: rgba(17, 24, 39, 0.75);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .pulse-dot::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      background: rgba(59, 130, 246, 0.35);
+      animation: pulse 2s ease-out infinite;
+    }
+    @keyframes pulse {
+      0%   { transform: scale(1); opacity: 0.8; }
+      100% { transform: scale(2.5); opacity: 0; }
+    }
+    .btn-active { transform: scale(0.93); }
+    #console-log {
+      position: fixed;
+      bottom: 80px; left: 8px; right: 8px;
+      max-height: 160px; overflow-y: auto;
+      background: rgba(0,0,0,0.85);
+      border: 1px solid #22c55e55;
+      border-radius: 10px;
+      font-size: 11px;
+      font-family: monospace;
+      color: #86efac;
+      padding: 6px 8px;
+      z-index: 9999;
+      display: none;
+    }
+    #console-log.visible { display: block; }
+    #console-log p { border-bottom: 1px solid #22c55e22; padding: 2px 0; }
+    #console-log p.err { color: #f87171; }
+  </style>
+</head>
+<body>
+
+<!-- ───────── TOP NAVBAR ───────── -->
+<div id="navbar" class="glass fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 py-3">
+  <div class="flex items-center gap-2">
+    <span class="text-2xl">📡</span>
+    <span class="text-white font-bold text-lg tracking-wide">GullyRadar</span>
+  </div>
+  <div class="flex items-center gap-2">
+    <span id="gps-badge" class="text-xs px-3 py-1 rounded-full font-medium bg-yellow-500/20 text-yellow-400 border border-yellow-500/30">
+      🟡 Locating…
+    </span>
+    <button onclick="toggleConsole()" class="text-xs px-2 py-1 rounded-lg bg-gray-700/60 text-gray-300 border border-gray-600/40">
+      🖥 Log
+    </button>
+  </div>
+</div>
+
+<!-- ───────── MAP ───────── -->
+<div id="map" style="position:fixed;inset:0;z-index:0;"></div>
+
+<!-- ───────── BOTTOM STATS BAR ───────── -->
+<div id="stats" class="glass fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around px-4 py-3">
+  <div class="text-center">
+    <div class="text-xs text-gray-400">Latitude</div>
+    <div id="stat-lat" class="text-sm font-mono text-white">—</div>
+  </div>
+  <div class="w-px h-8 bg-gray-700"></div>
+  <div class="text-center">
+    <div class="text-xs text-gray-400">Longitude</div>
+    <div id="stat-lng" class="text-sm font-mono text-white">—</div>
+  </div>
+  <div class="w-px h-8 bg-gray-700"></div>
+  <div class="text-center">
+    <div class="text-xs text-gray-400">Accuracy</div>
+    <div id="stat-acc" class="text-sm font-mono text-white">—</div>
+  </div>
+</div>
+
+<!-- ───────── RECENTER BUTTON ───────── -->
+<button
+  id="recenter-btn"
+  onclick="recenter()"
+  class="glass fixed right-4 bottom-24 z-50 w-14 h-14 rounded-full text-2xl flex items-center justify-center shadow-xl transition-transform active:scale-90 hidden"
+>🎯</button>
+
+<!-- ───────── GEO ERROR TOAST ───────── -->
+<div id="geo-error" class="hidden fixed top-20 left-4 right-4 z-50 rounded-xl px-4 py-3 text-sm text-red-200 bg-red-900/80 border border-red-500/40 backdrop-blur">
+  ⚠️ <span id="geo-error-msg"></span>
+</div>
+
+<!-- ───────── INLINE CONSOLE LOG ───────── -->
+<div id="console-log"></div>
+
+<!-- ───────── APP SCRIPT ───────── -->
+<script>
+  // ── Dev console overlay ───────────────────────────────────────────────
+  const logEl = document.getElementById('console-log')
+  function clog(msg, type = 'info') {
+    const p = document.createElement('p')
+    p.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg
+    if (type === 'error') p.classList.add('err')
+    logEl.prepend(p)
+    console[type === 'error' ? 'error' : 'log'](msg)
+  }
+  function toggleConsole() {
+    logEl.classList.toggle('visible')
+  }
+  // Capture native errors too
+  window.onerror = (msg, src, line) => clog(`ERROR ${msg} (${src}:${line})`, 'error')
+
+  clog('GullyRadar init ✓')
+
+  // ── Map setup ────────────────────────────────────────────────────────
+  const map = L.map('map', { zoomControl: false }).setView([20.5937, 78.9629], 5)
+
+  // Dark CartoDB tiles
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '© <a href="https://carto.com/" target="_blank">CARTO</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OSM</a>',
+    maxZoom: 20,
+    subdomains: 'abcd',
+  }).addTo(map)
+
+  // Zoom control – top right, below navbar
+  L.control.zoom({ position: 'topright' }).addTo(map)
+
+  clog('Map tiles loaded ✓')
+
+  // ── State ─────────────────────────────────────────────────────────────
+  let userMarker = null
+  let userCircle = null
+
+  // ── Helper: custom pulsing dot icon ──────────────────────────────────
+  function dotIcon() {
+    return L.divIcon({
+      className: '',
+      html: `<div style="
+        position:relative;width:18px;height:18px;
+        border-radius:50%;background:#3b82f6;
+        border:3px solid #fff;
+        box-shadow:0 0 0 0 rgba(59,130,246,0.6);
+        animation:ripple 2s infinite;
+      "></div>
+      <style>
+        @keyframes ripple {
+          0%  { box-shadow: 0 0 0 0   rgba(59,130,246,0.6); }
+          70% { box-shadow: 0 0 0 14px rgba(59,130,246,0); }
+          100%{ box-shadow: 0 0 0 0   rgba(59,130,246,0); }
+        }
+      </style>`,
+      iconSize: [18, 18],
+      iconAnchor: [9, 9],
+    })
+  }
+
+  // ── Recenter ──────────────────────────────────────────────────────────
+  function recenter() {
+    if (userMarker) {
+      const ll = userMarker.getLatLng()
+      map.flyTo(ll, 16, { animate: true, duration: 1 })
+      clog('Recentered to ' + ll.lat.toFixed(5) + ', ' + ll.lng.toFixed(5))
+    }
+  }
+
+  // ── Geolocation ───────────────────────────────────────────────────────
+  if (!navigator.geolocation) {
+    showError('Geolocation is not supported by this browser.')
+    clog('Geolocation unsupported', 'error')
+  } else {
+    clog('Starting geolocation watch…')
+    navigator.geolocation.watchPosition(onPosition, onGeoError, {
+      enableHighAccuracy: true,
+      maximumAge: 5000,
+      timeout: 15000,
+    })
+  }
+
+  function onPosition(pos) {
+    const lat = pos.coords.latitude
+    const lng = pos.coords.longitude
+    const acc = pos.coords.accuracy
+
+    clog(`GPS fix: ${lat.toFixed(5)}, ${lng.toFixed(5)} ±${Math.round(acc)}m`)
+
+    // Update badge
+    document.getElementById('gps-badge').textContent = '🟢 GPS Active'
+    document.getElementById('gps-badge').className = 'text-xs px-3 py-1 rounded-full font-medium bg-green-500/20 text-green-400 border border-green-500/30'
+
+    // Update stats bar
+    document.getElementById('stat-lat').textContent = lat.toFixed(5)
+    document.getElementById('stat-lng').textContent = lng.toFixed(5)
+    document.getElementById('stat-acc').textContent = Math.round(acc) + 'm'
+
+    // Show recenter button
+    document.getElementById('recenter-btn').classList.remove('hidden')
+
+    if (!userMarker) {
+      userMarker = L.marker([lat, lng], { icon: dotIcon(), zIndexOffset: 1000 })
+        .addTo(map)
+        .bindPopup('<b>You are here</b><br>Accuracy: ' + Math.round(acc) + 'm')
+      userCircle = L.circle([lat, lng], {
+        radius: acc,
+        color: '#3b82f6',
+        fillColor: '#3b82f6',
+        fillOpacity: 0.1,
+        weight: 1,
+      }).addTo(map)
+      map.flyTo([lat, lng], 15, { animate: true, duration: 2 })
+    } else {
+      userMarker.setLatLng([lat, lng])
+      userCircle.setLatLng([lat, lng]).setRadius(acc)
+    }
+
+    hideError()
+  }
+
+  function onGeoError(err) {
+    clog('Geo error: ' + err.message, 'error')
+    showError(err.message)
+  }
+
+  function showError(msg) {
+    document.getElementById('geo-error-msg').textContent = msg
+    document.getElementById('geo-error').classList.remove('hidden')
+  }
+  function hideError() {
+    document.getElementById('geo-error').classList.add('hidden')
+  }
+
+  clog('All modules ready ✓')
+</script>
+</body>
 </html>
