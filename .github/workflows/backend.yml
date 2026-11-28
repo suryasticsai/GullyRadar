@@ -1,0 +1,107 @@
+name: GullyRadar YAML Backend
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Backend action (post_lane | post_hive | like_post | post_message)"
+        required: true
+        type: choice
+        options:
+          - post_lane
+          - post_hive
+          - like_post
+          - post_message
+      payload:
+        description: "JSON payload for the action"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  mutate-yaml-db:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install js-yaml
+        run: npm install --no-save js-yaml
+
+      - name: Update data/db.yml
+        env:
+          ACTION: ${{ inputs.action }}
+          PAYLOAD: ${{ inputs.payload }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const yaml = require("js-yaml");
+
+            const dbPath = "data/db.yml";
+            const db = yaml.load(fs.readFileSync(dbPath, "utf8")) || { lanes: [], posts: [], messages: [] };
+            db.lanes = db.lanes || [];
+            db.posts = db.posts || [];
+            db.messages = db.messages || [];
+
+            const action = process.env.ACTION;
+            const payload = JSON.parse(process.env.PAYLOAD || "{}");
+
+            if (action === "post_lane") {
+              db.lanes.unshift({
+                id: payload.id || "lane-" + Date.now(),
+                driver: String(payload.driver || "Rider").slice(0, 40),
+                vehicle: String(payload.vehicle || "🚗").slice(0, 8),
+                plate: String(payload.plate || "Community").slice(0, 24),
+                route: String(payload.route || "").slice(0, 120),
+                seats: Number(payload.seats || 1),
+                maxSeats: Number(payload.maxSeats || payload.seats || 1),
+                fare: Number(payload.fare || 0),
+                time: String(payload.time || "Now").slice(0, 32),
+                lat: Number(payload.lat || 12.9352),
+                lng: Number(payload.lng || 77.6245),
+                live: payload.live !== false
+              });
+              db.lanes = db.lanes.slice(0, 100);
+            } else if (action === "post_hive") {
+              db.posts.unshift({
+                id: payload.id || "p-" + Date.now(),
+                author: String(payload.author || "Rider").slice(0, 40),
+                tag: String(payload.tag || "Community").slice(0, 24),
+                title: String(payload.title || "").slice(0, 120),
+                body: String(payload.body || "").slice(0, 500),
+                likes: Number(payload.likes || 1),
+                time: String(payload.time || "Just now").slice(0, 32)
+              });
+              db.posts = db.posts.slice(0, 100);
+            } else if (action === "like_post") {
+              const post = db.posts.find(p => p.id === payload.id);
+              if (post) post.likes = Number(post.likes || 0) + 1;
+            } else if (action === "post_message") {
+              db.messages.push({
+                from: String(payload.from || "Rider").slice(0, 40),
+                text: String(payload.text || "").slice(0, 500),
+                time: String(payload.time || new Date().toISOString().slice(11, 16))
+              });
+              db.messages = db.messages.slice(-100);
+            } else {
+              throw new Error("Unknown action: " + action);
+            }
+
+            const header = "# GullyRadar YAML Database\n# Served directly on GitHub Pages at ./data/db.yml\n# Updated automatically via .github/workflows/backend.yml\n\n";
+            fs.writeFileSync(dbPath, header + yaml.dump(db, { lineWidth: 120 }));
+            console.log("Updated data/db.yml for action:", action);
+          '
+
+      - name: Commit and push YAML update
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/db.yml
+          git diff --staged --quiet || (git commit -m "chore(backend): ${{ inputs.action }} via YAML backend" && git push)

@@ -4,19 +4,25 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: write
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
 
-      # Deploy the index.html directly (no build needed)
+      - name: Prepare static site + YAML backend data
+        run: |
+          mkdir -p _site/data
+          cp index.html _site/index.html
+          cp data/db.yml _site/data/db.yml
+          touch _site/.nojekyll
+
       - uses: peaceiris/actions-gh-pages@v3
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: .
-          include_files: index.html
+          publish_dir: ./_site
           force_orphan: true
           enable_jekyll: false
