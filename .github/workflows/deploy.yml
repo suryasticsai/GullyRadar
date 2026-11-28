@@ -7,23 +7,22 @@ on:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
     steps:
-      # 1️⃣ Checkout the repository
       - uses: actions/checkout@v4
-
-      # 2️⃣ Set up Node.js (v20)
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-
-      # 3️⃣ Install dependencies with npm (pnpm removed)
+          cache: npm
       - run: npm i
-
-      # 4️⃣ Build the Vue app (single build step)
       - run: npm run build
-
-      # 5️⃣ Deploy the generated `dist/` folder to GitHub Pages
       - uses: peaceiris/actions-gh-pages@v3
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./dist
+          force_orphan: true
+          enable_jekyll: false
+          keep_files: false
