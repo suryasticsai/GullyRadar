@@ -285,7 +285,19 @@
       display: none;
     }
     .view-section.active { display: block; }
-    #view-map.view-section { padding: 0; overflow: hidden; }
+    #view-map.view-section {
+      display: block;
+      padding: 0;
+      overflow: hidden;
+      visibility: hidden;
+      pointer-events: none;
+      z-index: 0;
+    }
+    #view-map.view-section.active {
+      visibility: visible;
+      pointer-events: auto;
+      z-index: 10;
+    }
 
     .container-max {
       max-width: 1120px;
@@ -1314,7 +1326,18 @@
     showToast('Tap anywhere on the map to set your position');
   }
 
+  function isValidLatLng(lat, lng) {
+    return typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  }
+
+  function mapHasSize() {
+    if (!map) return false;
+    const sz = map.getSize();
+    return sz && sz.x > 0 && sz.y > 0;
+  }
+
   function recenterMap() {
+    if (!isValidLatLng(state.coords.lat, state.coords.lng) || !mapHasSize()) return;
     map.flyTo([state.coords.lat, state.coords.lng], 15, { duration: 0.9 });
   }
 
@@ -1336,13 +1359,16 @@
     });
 
     filtered.forEach(lane => {
+      const lat = Number(lane.lat);
+      const lng = Number(lane.lng);
+      if (!isValidLatLng(lat, lng)) return;
       const icon = L.divIcon({
         className: '',
         html: `<div style="background:var(--surface);border:2px solid var(--primary);border-radius:12px;padding:3px 7px;font-size:15px;box-shadow:0 4px 10px rgba(0,0,0,0.2);white-space:nowrap;">${lane.vehicle} <span style="font-size:11px;font-weight:700;color:var(--text);">₹${lane.fare}</span></div>`,
         iconSize: [70, 28],
         iconAnchor: [35, 14]
       });
-      const m = L.marker([lane.lat, lane.lng], { icon }).addTo(map);
+      const m = L.marker([lat, lng], { icon }).addTo(map);
       m.bindPopup(`
         <div style="min-width:170px;font-family:Inter,sans-serif;">
           <strong>${lane.vehicle} ${lane.driver}</strong><br/>
@@ -1398,6 +1424,11 @@
   }
 
   function updateUserLocation(lat, lng, acc, source) {
+    lat = Number(lat);
+    lng = Number(lng);
+    acc = Number.isFinite(Number(acc)) ? Number(acc) : 0;
+    if (!isValidLatLng(lat, lng)) return;
+
     state.coords = { lat, lng, accuracy: acc, source };
     if (source === 'gps') setGpsBadge(`GPS ±${Math.round(acc)}m`, 'active');
     else if (source === 'manual') setGpsBadge('Pinned', 'active');
@@ -1409,7 +1440,7 @@
       const dot = L.divIcon({ className: '', html: '<div class="user-radar-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] });
       userMarker = L.marker([lat, lng], { icon: dot, zIndexOffset: 1000 }).addTo(map);
       userCircle = L.circle([lat, lng], { radius: acc || 150, color: '#2563eb', fillOpacity: 0.08, weight: 1 }).addTo(map);
-      if (source === 'gps') map.flyTo([lat, lng], 15, { duration: 1.2 });
+      if (source === 'gps' && mapHasSize()) map.flyTo([lat, lng], 15, { duration: 1.2 });
     } else {
       userMarker.setLatLng([lat, lng]);
       userCircle.setLatLng([lat, lng]).setRadius(acc || 150);
@@ -1433,10 +1464,14 @@
       const data = await res.json();
       if (data.routes && data.routes[0]) {
         const route = data.routes[0];
-        const coords = route.geometry.coordinates.map(c => [c[1], c[0]]);
-        if (trackLine) map.removeLayer(trackLine);
-        trackLine = L.polyline(coords, { color: '#00b88a', weight: 5, dashArray: '8, 8' }).addTo(map);
-        map.fitBounds(trackLine.getBounds(), { padding: [60, 60] });
+        const coords = route.geometry.coordinates
+          .map(c => [Number(c[1]), Number(c[0])])
+          .filter(([la, lo]) => isValidLatLng(la, lo));
+        if (coords.length) {
+          if (trackLine) map.removeLayer(trackLine);
+          trackLine = L.polyline(coords, { color: '#00b88a', weight: 5, dashArray: '8, 8' }).addTo(map);
+          if (mapHasSize()) map.fitBounds(trackLine.getBounds(), { padding: [60, 60] });
+        }
         const km = (route.distance / 1000).toFixed(1);
         const mins = Math.max(1, Math.round(route.duration / 60));
         document.getElementById('track-meta').textContent = `${km} km · ~${mins} min away · ${lane.seats} seats`;
@@ -1474,7 +1509,9 @@
   });
 
   function selectSearchPlace(lat, lon, label) {
-    map.flyTo([lat, lon], 15);
+    lat = Number(lat);
+    lon = Number(lon);
+    if (isValidLatLng(lat, lon) && mapHasSize()) map.flyTo([lat, lon], 15);
     document.getElementById('map-search-results').classList.add('hidden');
     showToast(label.split(',')[0]);
   }
