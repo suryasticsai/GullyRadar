@@ -1,0 +1,62 @@
+# GullyRadar YAML Database
+# Served directly on GitHub Pages at ./data/db.yml
+# Updated automatically via .github/workflows/backend.yml
+
+lanes:
+  - id: lane-1
+    driver: Ananya
+    vehicle: "🛵"
+    plate: KA-05-XY-9876
+    route: "Koramangala → Indiranagar"
+    seats: 1
+    maxSeats: 2
+    fare: 25
+    time: "Leaving in 5m"
+    lat: 12.9352
+    lng: 77.6245
+    live: true
+  - id: lane-2
+    driver: Rohit
+    vehicle: "🚗"
+    plate: KA-01-AB-1234
+    route: "HSR Layout → MG Road"
+    seats: 3
+    maxSeats: 4
+    fare: 40
+    time: "Leaving now"
+    lat: 12.9121
+    lng: 77.6446
+    live: true
+  - id: lane-3
+    driver: Meera
+    vehicle: "🛺"
+    plate: KA-03-RT-4410
+    route: "Jayanagar → Silk Board"
+    seats: 2
+    maxSeats: 3
+    fare: 15
+    time: "10:30 AM"
+    lat: 12.9299
+    lng: 77.5824
+    live: false
+
+posts:
+  - id: p-1
+    author: Ananya
+    tag: Traffic
+    title: "100ft Road moving smoothly"
+    body: "Just crossed Domlur flyover — zero bottleneck right now."
+    likes: 7
+    time: "4m ago"
+  - id: p-2
+    author: Rohit
+    tag: Carpool
+    title: "Daily HSR → MG Road 9:15 AM"
+    body: "3 seats open weekdays, split fuel via UPI."
+    likes: 12
+    time: "18m ago"
+
+messages:
+  - from: System
+    text: "Welcome to GullyRadar! Synced with GitHub YAML Backend (data/db.yml) + PeerJS WebRTC."
+    time: "Now"
