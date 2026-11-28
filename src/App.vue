@@ -1,11 +1,13 @@
 <template>
-  <router-view />
+  <MapShell />
 </template>
 
 <script setup>
-// Global app logic can go here (e.g., auth state)
+import MapShell from '@/components/map/MapShell.vue'
 </script>
 
 <style>
-/* Global styles can be added here */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; padding: 0; background: #030712; }
+#app { height: 100%; }
 </style>
