@@ -1,249 +1,1706 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GullyRadar 📡</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>GullyRadar · Community Radar & Live Lanes</title>
+  <meta name="description" content="GullyRadar — Live community map, peer lanes, local mesh radar, and Hive social board." />
+  <meta name="theme-color" content="#2563eb" />
 
-  <!-- Leaflet CSS -->
+  <!-- Fonts (Symplyve aesthetic: Inter + Outfit) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+
+  <!-- Leaflet Map -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <!-- Tailwind CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
+  <!-- PeerJS (WebRTC P2P Mesh & Chat) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; background: #030712; font-family: system-ui, sans-serif; }
-    #map { height: 100%; width: 100%; }
-    .glass {
-      background: rgba(17, 24, 39, 0.75);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255,255,255,0.08);
+    /* =========================================================================
+       GULLYRADAR DESIGN SYSTEM (Symplyve Pro UI + Steeradar Map/Radar Core)
+       ========================================================================= */
+    :root, [data-theme="light"] {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --primary-light: #eff6ff;
+      --accent: #06b6d4;
+      --emerald: #00b88a;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --success: #16a34a;
+      --shadow: 0 4px 24px -4px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 12px 32px -8px rgba(15, 23, 42, 0.14);
+      --glass: rgba(255, 255, 255, 0.92);
+      --radius: 16px;
     }
-    .pulse-dot::after {
-      content: '';
-      position: absolute;
-      inset: -4px;
-      border-radius: 50%;
-      background: rgba(59, 130, 246, 0.35);
-      animation: pulse 2s ease-out infinite;
+
+    [data-theme="dark"] {
+      --primary: #3b82f6;
+      --primary-dark: #2563eb;
+      --primary-light: rgba(59, 130, 246, 0.14);
+      --accent: #22d3ee;
+      --emerald: #00d4a0;
+      --bg: #0a0f1c;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: #1f2937;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --danger: #f87171;
+      --warning: #fbbf24;
+      --success: #4ade80;
+      --shadow: 0 4px 24px -4px rgba(0, 0, 0, 0.45);
+      --shadow-lg: 0 12px 36px -8px rgba(0, 0, 0, 0.6);
+      --glass: rgba(17, 24, 39, 0.90);
     }
-    @keyframes pulse {
-      0%   { transform: scale(1); opacity: 0.8; }
-      100% { transform: scale(2.5); opacity: 0; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      height: 100%;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      transition: background 0.25s ease, color 0.25s ease;
     }
-    .btn-active { transform: scale(0.93); }
-    #console-log {
-      position: fixed;
-      bottom: 80px; left: 8px; right: 8px;
-      max-height: 160px; overflow-y: auto;
-      background: rgba(0,0,0,0.85);
-      border: 1px solid #22c55e55;
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    /* ================= HEADER (Symplyve Style) ================= */
+    .top-header {
+      position: relative;
+      z-index: 1000;
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.65rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: inherit;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
       border-radius: 10px;
-      font-size: 11px;
-      font-family: monospace;
-      color: #86efac;
-      padding: 6px 8px;
-      z-index: 9999;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      color: white;
+      display: grid;
+      place-items: center;
+      font-size: 1.15rem;
+      box-shadow: 0 4px 12px -2px rgba(37, 99, 235, 0.4);
+    }
+
+    .brand-name {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 700;
+      font-size: 1.25rem;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .gps-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .gps-pill.active {
+      background: rgba(22, 163, 74, 0.12);
+      color: var(--success);
+      border-color: rgba(22, 163, 74, 0.3);
+    }
+    .gps-pill.error {
+      background: rgba(239, 68, 68, 0.12);
+      color: var(--danger);
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+
+    .btn-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      display: grid;
+      place-items: center;
+      font-size: 1.1rem;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.2s;
+    }
+    .btn-icon:hover { background: var(--surface-alt); color: var(--text); }
+
+    .notif-dot {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      width: 8px;
+      height: 8px;
+      background: var(--danger);
+      border-radius: 50%;
+      border: 2px solid var(--surface);
+    }
+
+    .user-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 10px 3px 4px;
+      background: var(--surface-alt);
+      border-radius: 40px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .user-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      color: white;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 0.72rem;
+    }
+
+    .btn-primary-grad {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: white;
+      border: none;
+      border-radius: 11px;
+      padding: 0.5rem 0.95rem;
+      font-weight: 600;
+      font-size: 0.82rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 14px -3px rgba(37, 99, 235, 0.45);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-primary-grad:hover { transform: translateY(-1px); box-shadow: 0 6px 20px -3px rgba(37, 99, 235, 0.55); }
+
+    /* ================= DESKTOP TOP NAV ================= */
+    .main-nav {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 1.25rem;
+      display: flex;
+      gap: 1.5rem;
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+    .nav-link {
+      padding: 0.75rem 0;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-decoration: none;
+      border-bottom: 2px solid transparent;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .nav-link:hover { color: var(--text); }
+    .nav-link.active { color: var(--primary); border-bottom-color: var(--primary); }
+    .nav-badge {
+      background: var(--primary-light);
+      color: var(--primary);
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 20px;
+    }
+
+    /* ================= VIEWPORT / SECTIONS ================= */
+    .main-viewport {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .view-section {
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      padding: 1.25rem;
       display: none;
     }
-    #console-log.visible { display: block; }
-    #console-log p { border-bottom: 1px solid #22c55e22; padding: 2px 0; }
-    #console-log p.err { color: #f87171; }
+    .view-section.active { display: block; }
+    #view-map.view-section { padding: 0; overflow: hidden; }
+
+    .container-max {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding-bottom: 5rem;
+    }
+
+    /* ================= STATS ROW (Symplyve Style) ================= */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.9rem;
+      margin-bottom: 1.25rem;
+    }
+    .stat-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 1rem 1.15rem;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      transition: transform 0.2s;
+    }
+    .stat-card:hover { transform: translateY(-2px); }
+    .stat-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+    .stat-icon.blue { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
+    .stat-icon.emerald { background: rgba(0, 184, 138, 0.12); color: #00b88a; }
+    .stat-icon.amber { background: rgba(245, 158, 11, 0.12); color: #f59e0b; }
+    .stat-icon.cyan { background: rgba(6, 182, 212, 0.12); color: #06b6d4; }
+    .stat-info h3 { font-family: 'Outfit', sans-serif; font-size: 1.45rem; font-weight: 700; line-height: 1.1; }
+    .stat-info p { font-size: 0.72rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-top: 2px; }
+
+    /* ================= CARDS & BUTTONS ================= */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      margin-bottom: 1rem;
+    }
+    .card-header {
+      padding: 0.95rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .card-header h4 { font-family: 'Outfit', sans-serif; font-weight: 600; font-size: 1rem; }
+    .card-body { padding: 1.15rem 1.25rem; }
+
+    .btn-outline {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.45rem 0.85rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+    .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 20px;
+      background: var(--primary-light);
+      color: var(--primary);
+    }
+    .pill-badge.emerald { background: rgba(0, 184, 138, 0.12); color: var(--emerald); }
+    .pill-badge.amber { background: rgba(245, 158, 11, 0.12); color: var(--warning); }
+
+    /* ================= MAP VIEW (Steeradar Core) ================= */
+    #map { width: 100%; height: 100%; z-index: 1; background: var(--bg); }
+
+    .map-overlay-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 64px;
+      z-index: 500;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .map-overlay-top > * { pointer-events: auto; }
+
+    .map-search-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 0.55rem 0.9rem;
+      box-shadow: var(--shadow);
+      max-width: 420px;
+    }
+    .map-search-bar input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    .map-search-results {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-lg);
+      max-width: 420px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .search-result-item {
+      padding: 0.65rem 0.9rem;
+      font-size: 0.82rem;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .search-result-item:hover { background: var(--surface-alt); }
+    .search-result-item:last-child { border-bottom: none; }
+
+    .map-chips {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .map-chip {
+      border: 1px solid var(--border);
+      background: var(--glass);
+      backdrop-filter: blur(10px);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: var(--shadow);
+      transition: all 0.2s;
+    }
+    .map-chip.active {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+
+    .map-controls-right {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 500;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .map-ctrl-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      font-size: 1.05rem;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: all 0.2s;
+    }
+    .map-ctrl-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+    .geo-fallback-banner {
+      position: absolute;
+      bottom: 72px;
+      left: 12px;
+      right: 12px;
+      z-index: 500;
+      max-width: 520px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-left: 4px solid var(--warning);
+      border-radius: 14px;
+      padding: 0.75rem 1rem;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.8rem;
+    }
+
+    .track-hud {
+      position: absolute;
+      bottom: 16px;
+      left: 12px;
+      right: 12px;
+      z-index: 500;
+      max-width: 480px;
+      margin: 0 auto;
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 0.85rem 1rem;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .map-coords-pill {
+      position: absolute;
+      bottom: 14px;
+      left: 12px;
+      z-index: 490;
+      background: var(--glass);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 0.72rem;
+      font-family: ui-monospace, monospace;
+      color: var(--muted);
+      box-shadow: var(--shadow);
+    }
+
+    /* ================= LANES & HIVE ================= */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 1rem;
+    }
+
+    .lane-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      transition: transform 0.2s;
+    }
+    .lane-card:hover { transform: translateY(-2px); }
+
+    .occupancy-bar {
+      height: 6px;
+      background: var(--surface-alt);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .occupancy-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--emerald), var(--primary));
+      border-radius: 99px;
+    }
+
+    .stories-row {
+      display: flex;
+      gap: 14px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      margin-bottom: 1rem;
+    }
+    .story-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      min-width: 64px;
+      cursor: pointer;
+    }
+    .story-ring {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      padding: 2.5px;
+      background: linear-gradient(135deg, #2563eb, #06b6d4, #00b88a);
+      display: grid;
+      place-items: center;
+    }
+    .story-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 2px solid var(--surface);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--primary);
+    }
+    .story-name { font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+
+    /* ================= CHAT & NEAR MESH ================= */
+    .chat-box {
+      display: flex;
+      flex-direction: column;
+      height: calc(100dvh - 220px);
+      min-height: 360px;
+    }
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+    .msg-bubble {
+      max-width: 78%;
+      padding: 0.65rem 0.9rem;
+      border-radius: 14px;
+      font-size: 0.85rem;
+      line-height: 1.4;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      align-self: flex-start;
+    }
+    .msg-bubble.mine {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: white;
+      border-color: transparent;
+      align-self: flex-end;
+    }
+    .msg-meta { font-size: 0.68rem; opacity: 0.75; margin-top: 3px; }
+
+    .chat-input-row {
+      display: flex;
+      gap: 8px;
+      padding: 0.85rem 1rem;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .form-input {
+      width: 100%;
+      padding: 0.55rem 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 0.85rem;
+      outline: none;
+    }
+    .form-input:focus { border-color: var(--primary); background: var(--surface); }
+
+    /* ================= MOBILE BOTTOM NAV ================= */
+    .bottom-nav {
+      display: none;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom));
+      justify-content: space-around;
+      flex-shrink: 0;
+      z-index: 1000;
+    }
+    .bnav-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+    .bnav-btn i { font-size: 1.15rem; }
+    .bnav-btn.active { color: var(--primary); }
+
+    /* ================= DEBUG CONSOLE (Symplyve Style) ================= */
+    .debug-console {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 320px;
+      background: #0f172a;
+      color: #e2e8f0;
+      z-index: 2500;
+      transform: translateY(100%);
+      transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+      display: flex;
+      flex-direction: column;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      border-top: 3px solid var(--primary);
+      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.35);
+    }
+    .debug-console.open { transform: translateY(0); }
+    .debug-header {
+      background: #1e293b;
+      padding: 0.65rem 1.1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #334155;
+      font-size: 0.8rem;
+    }
+    .debug-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.75rem 1.1rem;
+      font-size: 0.76rem;
+      line-height: 1.45;
+    }
+    .log-line { display: flex; gap: 10px; border-bottom: 1px solid #1e293b; padding: 3px 0; }
+    .log-time { color: #64748b; white-space: nowrap; }
+    .log-line.error .log-msg { color: #f87171; }
+    .log-line.warn .log-msg { color: #fbbf24; }
+    .log-line.info .log-msg { color: #38bdf8; }
+    .log-line.success .log-msg { color: #4ade80; }
+
+    /* ================= MODALS & TOASTS ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(4px);
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      width: 100%;
+      max-width: 460px;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+
+    .toast-container {
+      position: fixed;
+      top: 70px;
+      right: 16px;
+      z-index: 3000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .custom-toast {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 12px;
+      padding: 0.75rem 1rem;
+      box-shadow: var(--shadow-lg);
+      font-size: 0.82rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      animation: slideIn 0.25s ease;
+    }
+    @keyframes slideIn { from { transform: translateX(40px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    .hidden { display: none !important; }
+
+    /* ================= PULSING USER MARKER ================= */
+    @keyframes radarRipple {
+      0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.55); }
+      70% { box-shadow: 0 0 0 16px rgba(37, 99, 235, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+    }
+    .user-radar-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #2563eb;
+      border: 3px solid #ffffff;
+      animation: radarRipple 2s infinite;
+    }
+
+    /* ================= RESPONSIVE ================= */
+    @media (max-width: 768px) {
+      .main-nav { display: none; }
+      .bottom-nav { display: flex; }
+      .stats-row { grid-template-columns: repeat(2, 1fr); }
+      .user-chip .user-name-label { display: none; }
+      .map-coords-pill { bottom: 12px; }
+    }
   </style>
 </head>
 <body>
 
-<!-- ───────── TOP NAVBAR ───────── -->
-<div id="navbar" class="glass fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 py-3">
-  <div class="flex items-center gap-2">
-    <span class="text-2xl">📡</span>
-    <span class="text-white font-bold text-lg tracking-wide">GullyRadar</span>
-  </div>
-  <div class="flex items-center gap-2">
-    <span id="gps-badge" class="text-xs px-3 py-1 rounded-full font-medium bg-yellow-500/20 text-yellow-400 border border-yellow-500/30">
-      🟡 Locating…
-    </span>
-    <button onclick="toggleConsole()" class="text-xs px-2 py-1 rounded-lg bg-gray-700/60 text-gray-300 border border-gray-600/40">
-      🖥 Log
-    </button>
+<div class="app-shell">
+  <!-- ===== TOP HEADER (Symplyve Style) ===== -->
+  <header class="top-header">
+    <div class="brand" onclick="switchTab('map')" title="GullyRadar">
+      <div class="brand-icon"><i class="bi bi-radar"></i></div>
+      <span class="brand-name">GullyRadar</span>
+    </div>
+
+    <div class="header-actions">
+      <button id="gps-pill" class="gps-pill" onclick="requestGPS(true)" title="Click to refresh GPS">
+        <i class="bi bi-geo-alt-fill"></i>
+        <span id="gps-pill-text">Locating…</span>
+      </button>
+
+      <button class="btn-icon" onclick="toggleTheme()" title="Toggle Light/Dark Theme">
+        <i id="theme-icon" class="bi bi-moon-stars"></i>
+      </button>
+
+      <button class="btn-icon" onclick="toggleDebug()" title="Toggle Debug Console">
+        <i class="bi bi-terminal"></i>
+      </button>
+
+      <div class="user-chip" onclick="switchTab('settings')" title="Profile & Settings">
+        <div class="user-avatar" id="header-avatar">GR</div>
+        <span class="user-name-label" id="header-username">Rider</span>
+      </div>
+
+      <button class="btn-primary-grad" onclick="openModal('lane-modal')">
+        <i class="bi bi-plus-lg"></i>
+        <span class="user-name-label">New Lane</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===== DESKTOP NAV (Symplyve Style) ===== -->
+  <nav class="main-nav">
+    <a class="nav-link active" data-tab="map" onclick="switchTab('map')"><i class="bi bi-map"></i> Pulse Map</a>
+    <a class="nav-link" data-tab="lanes" onclick="switchTab('lanes')"><i class="bi bi-signpost-split"></i> Lanes <span class="nav-badge" id="badge-lanes">0</span></a>
+    <a class="nav-link" data-tab="hive" onclick="switchTab('hive')"><i class="bi bi-chat-square-heart"></i> Hive</a>
+    <a class="nav-link" data-tab="near" onclick="switchTab('near')"><i class="bi bi-broadcast"></i> Near Mesh</a>
+    <a class="nav-link" data-tab="chat" onclick="switchTab('chat')"><i class="bi bi-chat-dots"></i> Peer Chat</a>
+    <a class="nav-link" data-tab="settings" onclick="switchTab('settings')"><i class="bi bi-sliders"></i> Settings</a>
+  </nav>
+
+  <!-- ===== MAIN VIEWPORT ===== -->
+  <main class="main-viewport">
+
+    <!-- 1. PULSE MAP -->
+    <section id="view-map" class="view-section active">
+      <div id="map"></div>
+
+      <!-- Search + Filter Chips -->
+      <div class="map-overlay-top">
+        <div class="map-search-bar">
+          <i class="bi bi-search" style="color: var(--muted);"></i>
+          <input type="text" id="map-search-input" placeholder="Search places, streets, landmarks..." autocomplete="off" />
+          <button id="map-search-clear" class="hidden" onclick="clearMapSearch()" style="border:none;background:none;color:var(--muted);cursor:pointer;">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+        <div id="map-search-results" class="map-search-results hidden"></div>
+
+        <div class="map-chips">
+          <button class="map-chip active" onclick="setMapFilter('live', this)">⚡ Live now</button>
+          <button class="map-chip" onclick="setMapFilter('all', this)">All lanes</button>
+          <button class="map-chip" onclick="setMapFilter('seats', this)">Has seats</button>
+          <button class="map-chip" onclick="setMapFilter('mine', this)">My lanes</button>
+        </div>
+      </div>
+
+      <!-- Right Map Controls -->
+      <div class="map-controls-right">
+        <button class="map-ctrl-btn" onclick="recenterMap()" title="Recenter on me"><i class="bi bi-crosshair"></i></button>
+        <button class="map-ctrl-btn" onclick="cycleMapTheme()" title="Switch Map Style (OSM / Dark / Satellite / Terrain)"><i class="bi bi-layers"></i></button>
+        <button class="map-ctrl-btn" onclick="enableTapPinMode()" title="Tap map to set your location"><i class="bi bi-pin-map"></i></button>
+        <button class="map-ctrl-btn" onclick="map.invalidateSize()" title="Refresh map"><i class="bi bi-arrow-clockwise"></i></button>
+      </div>
+
+      <!-- Coords Pill -->
+      <div class="map-coords-pill" id="coords-pill">
+        20.59370, 78.96290 · Default
+      </div>
+
+      <!-- Geolocation Denied / Fallback Banner (never blocks map!) -->
+      <div id="geo-fallback-banner" class="geo-fallback-banner hidden">
+        <div>
+          <strong style="display:block;color:var(--warning);">Location Access Blocked</strong>
+          <span style="color:var(--muted);">Showing community area. Allow GPS or tap the pin icon to set your spot.</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button class="btn-outline" onclick="requestGPS(true)">Retry</button>
+          <button class="btn-outline" onclick="document.getElementById('geo-fallback-banner').classList.add('hidden')">Dismiss</button>
+        </div>
+      </div>
+
+      <!-- Live OSRM Route Tracking HUD -->
+      <div id="track-hud" class="track-hud hidden">
+        <div>
+          <div style="font-weight:700;font-size:0.88rem;" id="track-title">Tracking Lane</div>
+          <div style="font-size:0.75rem;color:var(--muted);" id="track-meta">Calculating route...</div>
+        </div>
+        <button class="btn-outline" onclick="stopTracking()"><i class="bi bi-x-lg"></i> Stop</button>
+      </div>
+    </section>
+
+    <!-- 2. LANES FEED -->
+    <section id="view-lanes" class="view-section">
+      <div class="container-max">
+        <div class="stats-row">
+          <div class="stat-card">
+            <div class="stat-icon blue"><i class="bi bi-signpost-2-fill"></i></div>
+            <div class="stat-info"><h3 id="stat-lanes-count">0</h3><p>Active Lanes</p></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon emerald"><i class="bi bi-people-fill"></i></div>
+            <div class="stat-info"><h3 id="stat-seats-count">0</h3><p>Open Seats</p></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon amber"><i class="bi bi-broadcast-pin"></i></div>
+            <div class="stat-info"><h3 id="stat-peers-count">0</h3><p>Mesh Peers</p></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon cyan"><i class="bi bi-chat-square-text-fill"></i></div>
+            <div class="stat-info"><h3 id="stat-posts-count">0</h3><p>Hive Posts</p></div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+          <div>
+            <h2 style="font-family:'Outfit',sans-serif;font-weight:700;font-size:1.3rem;">Community Lanes</h2>
+            <p style="font-size:0.82rem;color:var(--muted);">Real-time rides, walks, and local shuttles near you</p>
+          </div>
+          <button class="btn-primary-grad" onclick="openModal('lane-modal')"><i class="bi bi-plus-lg"></i> Post Lane</button>
+        </div>
+
+        <div id="lanes-grid" class="grid-2"></div>
+      </div>
+    </section>
+
+    <!-- 3. HIVE COMMUNITY BOARD -->
+    <section id="view-hive" class="view-section">
+      <div class="container-max">
+        <div class="stories-row" id="hive-stories"></div>
+
+        <div class="card">
+          <div class="card-body" style="display:flex;justify-content:space-between;align-items:center;gap:1rem;">
+            <div>
+              <h3 style="font-family:'Outfit',sans-serif;font-weight:700;font-size:1.15rem;" id="hive-greeting">Welcome to GullyRadar 👋</h3>
+              <p style="font-size:0.82rem;color:var(--muted);margin-top:4px;">Share local traffic alerts, meetup spots, or commute updates.</p>
+            </div>
+            <button class="btn-primary-grad" onclick="openModal('post-modal')"><i class="bi bi-pencil-square"></i> New Post</button>
+          </div>
+        </div>
+
+        <div id="hive-posts"></div>
+      </div>
+    </section>
+
+    <!-- 4. NEAR MESH (Geohash + PeerJS + Bluetooth) -->
+    <section id="view-near" class="view-section">
+      <div class="container-max">
+        <div class="card">
+          <div class="card-header">
+            <h4><i class="bi bi-broadcast text-primary"></i> Local Geohash Mesh</h4>
+            <span class="pill-badge emerald" id="mesh-status-badge">Ready</span>
+          </div>
+          <div class="card-body">
+            <p style="font-size:0.84rem;color:var(--muted);margin-bottom:1rem;">
+              Your GPS coordinates automatically map to a ~1 km geohash room so nearby riders connect peer-to-peer via WebRTC without a central server.
+            </p>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:1rem;">
+              <span class="pill-badge" id="geohash-pill">Geohash: —</span>
+              <span class="pill-badge amber" id="peer-id-pill">Peer ID: Connecting…</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn-primary-grad" onclick="joinGeohashMesh()"><i class="bi bi-wifi"></i> Connect Local Mesh</button>
+              <button class="btn-outline" onclick="scanBluetooth()"><i class="bi bi-bluetooth"></i> Scan BLE Nearby</button>
+            </div>
+            <div id="ble-results" style="margin-top:1rem;font-size:0.82rem;color:var(--muted);"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. PEER CHAT -->
+    <section id="view-chat" class="view-section">
+      <div class="container-max">
+        <div class="card chat-box">
+          <div class="card-header">
+            <div>
+              <h4 id="chat-room-title">Neighborhood Broadcast</h4>
+              <span style="font-size:0.74rem;color:var(--muted);" id="chat-peer-sub">P2P WebRTC + Local History</span>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <input type="text" id="target-peer-input" class="form-input" placeholder="Peer ID to DM..." style="width:160px;padding:0.35rem 0.65rem;" />
+              <button class="btn-outline" onclick="connectToPeer()">Connect</button>
+            </div>
+          </div>
+          <div class="chat-messages" id="chat-messages"></div>
+          <form class="chat-input-row" onsubmit="sendChatMessage(event)">
+            <input type="text" id="chat-input" class="form-input" placeholder="Message nearby riders..." autocomplete="off" />
+            <button type="submit" class="btn-primary-grad"><i class="bi bi-send-fill"></i></button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. SETTINGS -->
+    <section id="view-settings" class="view-section">
+      <div class="container-max">
+        <div class="card">
+          <div class="card-header"><h4><i class="bi bi-person-badge"></i> Rider Identity</h4></div>
+          <div class="card-body" style="display:grid;gap:0.85rem;">
+            <div>
+              <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Display Name</label>
+              <input type="text" id="set-name" class="form-input" placeholder="Your name" />
+            </div>
+            <div>
+              <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Vehicle / Plate ID</label>
+              <input type="text" id="set-vehicle" class="form-input" placeholder="e.g. KA-05-XY-1234" />
+            </div>
+            <button class="btn-primary-grad" style="width:fit-content;" onclick="saveProfile()">Save Profile</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h4><i class="bi bi-sliders"></i> Map & Privacy</h4></div>
+          <div class="card-body" style="display:grid;gap:0.85rem;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <div style="font-weight:600;font-size:0.88rem;">Map Style</div>
+                <div style="font-size:0.75rem;color:var(--muted);">Free OpenStreetMap, Dark, Satellite, or Terrain</div>
+              </div>
+              <select id="set-map-style" class="form-input" style="width:auto;" onchange="setMapTheme(this.value)">
+                <option value="bright">Bright (OSM)</option>
+                <option value="dark">Dark (OSM)</option>
+                <option value="satellite">Satellite (Esri)</option>
+                <option value="terrain">Terrain (Topo)</option>
+              </select>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <div style="font-weight:600;font-size:0.88rem;">Ghost Mode</div>
+                <div style="font-size:0.75rem;color:var(--muted);">Hide your live GPS coordinates from peers</div>
+              </div>
+              <input type="checkbox" id="set-ghost" onchange="toggleGhostMode(this.checked)" style="width:20px;height:20px;" />
+            </div>
+            <div>
+              <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Apps Script Backend URL (Optional Universal DB)</label>
+              <input type="url" id="set-api-url" class="form-input" placeholder="https://script.google.com/macros/s/.../exec" onchange="localStorage.setItem('gr_api_url', this.value)" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===== MOBILE BOTTOM NAV ===== -->
+  <nav class="bottom-nav">
+    <button class="bnav-btn active" data-tab="map" onclick="switchTab('map')"><i class="bi bi-map"></i><span>Pulse</span></button>
+    <button class="bnav-btn" data-tab="lanes" onclick="switchTab('lanes')"><i class="bi bi-signpost-split"></i><span>Lanes</span></button>
+    <button class="bnav-btn" data-tab="hive" onclick="switchTab('hive')"><i class="bi bi-chat-square-heart"></i><span>Hive</span></button>
+    <button class="bnav-btn" data-tab="near" onclick="switchTab('near')"><i class="bi bi-broadcast"></i><span>Near</span></button>
+    <button class="bnav-btn" data-tab="chat" onclick="switchTab('chat')"><i class="bi bi-chat-dots"></i><span>Chat</span></button>
+  </nav>
+</div>
+
+<!-- ===== NEW LANE MODAL ===== -->
+<div id="lane-modal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="card-header">
+      <h4>Post Community Lane</h4>
+      <button class="btn-icon" onclick="closeModal('lane-modal')"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <form class="card-body" style="display:grid;gap:0.75rem;" onsubmit="submitNewLane(event)">
+      <input type="text" id="lane-route" class="form-input" placeholder="Route (e.g. Koramangala → Indiranagar)" required />
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <select id="lane-vehicle" class="form-input">
+          <option value="🚗">🚗 Car</option>
+          <option value="🛵">🛵 Bike / Scooter</option>
+          <option value="🛺">🛺 Auto</option>
+          <option value="🚌">🚌 Bus / Shuttle</option>
+          <option value="🚶">🚶 Walk / Run</option>
+        </select>
+        <input type="number" id="lane-seats" class="form-input" placeholder="Seats" value="2" min="1" max="40" required />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <input type="text" id="lane-time" class="form-input" placeholder="Time (e.g. Now / 9:30 AM)" value="Leaving now" />
+        <input type="number" id="lane-fare" class="form-input" placeholder="Fare ₹ (0 = Free)" value="20" min="0" />
+      </div>
+      <button type="submit" class="btn-primary-grad" style="justify-content:center;padding:0.7rem;">Publish Lane</button>
+    </form>
   </div>
 </div>
 
-<!-- ───────── MAP ───────── -->
-<div id="map" style="position:fixed;inset:0;z-index:0;"></div>
-
-<!-- ───────── BOTTOM STATS BAR ───────── -->
-<div id="stats" class="glass fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around px-4 py-3">
-  <div class="text-center">
-    <div class="text-xs text-gray-400">Latitude</div>
-    <div id="stat-lat" class="text-sm font-mono text-white">—</div>
-  </div>
-  <div class="w-px h-8 bg-gray-700"></div>
-  <div class="text-center">
-    <div class="text-xs text-gray-400">Longitude</div>
-    <div id="stat-lng" class="text-sm font-mono text-white">—</div>
-  </div>
-  <div class="w-px h-8 bg-gray-700"></div>
-  <div class="text-center">
-    <div class="text-xs text-gray-400">Accuracy</div>
-    <div id="stat-acc" class="text-sm font-mono text-white">—</div>
+<!-- ===== NEW POST MODAL ===== -->
+<div id="post-modal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="card-header">
+      <h4>Post to Hive</h4>
+      <button class="btn-icon" onclick="closeModal('post-modal')"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <form class="card-body" style="display:grid;gap:0.75rem;" onsubmit="submitNewPost(event)">
+      <input type="text" id="post-title" class="form-input" placeholder="Headline (e.g. Silk Board clear!)" required />
+      <textarea id="post-body" class="form-input" rows="3" placeholder="Share an update with nearby commuters..." required></textarea>
+      <input type="text" id="post-tag" class="form-input" placeholder="Tag (e.g. Traffic, Meetup, Alert)" value="Community" />
+      <button type="submit" class="btn-primary-grad" style="justify-content:center;padding:0.7rem;">Publish Post</button>
+    </form>
   </div>
 </div>
 
-<!-- ───────── RECENTER BUTTON ───────── -->
-<button
-  id="recenter-btn"
-  onclick="recenter()"
-  class="glass fixed right-4 bottom-24 z-50 w-14 h-14 rounded-full text-2xl flex items-center justify-center shadow-xl transition-transform active:scale-90 hidden"
->🎯</button>
-
-<!-- ───────── GEO ERROR TOAST ───────── -->
-<div id="geo-error" class="hidden fixed top-20 left-4 right-4 z-50 rounded-xl px-4 py-3 text-sm text-red-200 bg-red-900/80 border border-red-500/40 backdrop-blur">
-  ⚠️ <span id="geo-error-msg"></span>
+<!-- ===== DEBUG CONSOLE DRAWER (Symplyve Style) ===== -->
+<div id="debug-console" class="debug-console">
+  <div class="debug-header">
+    <span style="font-weight:700;"><i class="bi bi-terminal-fill text-info"></i> GullyRadar Diagnostics</span>
+    <div style="display:flex;gap:8px;">
+      <button class="btn-outline" style="padding:2px 8px;font-size:0.72rem;background:#334155;color:#fff;border-color:#475569;" onclick="copyLogs()">Copy</button>
+      <button class="btn-outline" style="padding:2px 8px;font-size:0.72rem;background:#334155;color:#fff;border-color:#475569;" onclick="clearLogs()">Clear</button>
+      <button class="btn-outline" style="padding:2px 8px;font-size:0.72rem;background:#334155;color:#fff;border-color:#475569;" onclick="toggleDebug()">Close</button>
+    </div>
+  </div>
+  <div id="debug-body" class="debug-body"></div>
 </div>
 
-<!-- ───────── INLINE CONSOLE LOG ───────── -->
-<div id="console-log"></div>
+<!-- ===== TOAST CONTAINER ===== -->
+<div id="toast-container" class="toast-container"></div>
 
-<!-- ───────── APP SCRIPT ───────── -->
 <script>
-  // ── Dev console overlay ───────────────────────────────────────────────
-  const logEl = document.getElementById('console-log')
-  function clog(msg, type = 'info') {
-    const p = document.createElement('p')
-    p.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg
-    if (type === 'error') p.classList.add('err')
-    logEl.prepend(p)
-    console[type === 'error' ? 'error' : 'log'](msg)
-  }
-  function toggleConsole() {
-    logEl.classList.toggle('visible')
-  }
-  // Capture native errors too
-  window.onerror = (msg, src, line) => clog(`ERROR ${msg} (${src}:${line})`, 'error')
-
-  clog('GullyRadar init ✓')
-
-  // ── Map setup ────────────────────────────────────────────────────────
-  const map = L.map('map', { zoomControl: false }).setView([20.5937, 78.9629], 5)
-
-  // Dark CartoDB tiles
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    attribution: '© <a href="https://carto.com/" target="_blank">CARTO</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OSM</a>',
-    maxZoom: 20,
-    subdomains: 'abcd',
-  }).addTo(map)
-
-  // Zoom control – top right, below navbar
-  L.control.zoom({ position: 'topright' }).addTo(map)
-
-  clog('Map tiles loaded ✓')
-
-  // ── State ─────────────────────────────────────────────────────────────
-  let userMarker = null
-  let userCircle = null
-
-  // ── Helper: custom pulsing dot icon ──────────────────────────────────
-  function dotIcon() {
-    return L.divIcon({
-      className: '',
-      html: `<div style="
-        position:relative;width:18px;height:18px;
-        border-radius:50%;background:#3b82f6;
-        border:3px solid #fff;
-        box-shadow:0 0 0 0 rgba(59,130,246,0.6);
-        animation:ripple 2s infinite;
-      "></div>
-      <style>
-        @keyframes ripple {
-          0%  { box-shadow: 0 0 0 0   rgba(59,130,246,0.6); }
-          70% { box-shadow: 0 0 0 14px rgba(59,130,246,0); }
-          100%{ box-shadow: 0 0 0 0   rgba(59,130,246,0); }
-        }
-      </style>`,
-      iconSize: [18, 18],
-      iconAnchor: [9, 9],
-    })
-  }
-
-  // ── Recenter ──────────────────────────────────────────────────────────
-  function recenter() {
-    if (userMarker) {
-      const ll = userMarker.getLatLng()
-      map.flyTo(ll, 16, { animate: true, duration: 1 })
-      clog('Recentered to ' + ll.lat.toFixed(5) + ', ' + ll.lng.toFixed(5))
+  /* =========================================================================
+     1. DIAGNOSTICS LOGGER (Symplyve + Steeradar pattern)
+     ========================================================================= */
+  const logs = [];
+  function logEvent(msg, level = 'info') {
+    const time = new Date().toLocaleTimeString();
+    logs.unshift({ time, msg, level });
+    if (logs.length > 120) logs.pop();
+    const body = document.getElementById('debug-body');
+    if (body) {
+      const div = document.createElement('div');
+      div.className = `log-line ${level}`;
+      div.innerHTML = `<span class="log-time">[${time}]</span><span class="log-msg"></span>`;
+      div.querySelector('.log-msg').textContent = msg;
+      body.prepend(div);
     }
+    console[level === 'error' ? 'error' : level === 'warn' ? 'warn' : 'log'](`[GullyRadar] ${msg}`);
+  }
+  window.onerror = (m, s, l) => logEvent(`JS Error: ${m} (${s}:${l})`, 'error');
+  function toggleDebug() { document.getElementById('debug-console').classList.toggle('open'); }
+  function clearLogs() { logs.length = 0; document.getElementById('debug-body').innerHTML = ''; }
+  function copyLogs() {
+    const txt = logs.map(l => `[${l.time}] [${l.level}] ${l.msg}`).join('\n');
+    navigator.clipboard?.writeText(txt).then(() => showToast('Logs copied to clipboard'));
   }
 
-  // ── Geolocation ───────────────────────────────────────────────────────
-  if (!navigator.geolocation) {
-    showError('Geolocation is not supported by this browser.')
-    clog('Geolocation unsupported', 'error')
-  } else {
-    clog('Starting geolocation watch…')
-    navigator.geolocation.watchPosition(onPosition, onGeoError, {
-      enableHighAccuracy: true,
-      maximumAge: 5000,
-      timeout: 15000,
-    })
+  function showToast(msg, borderColor = 'var(--primary)') {
+    const c = document.getElementById('toast-container');
+    const t = document.createElement('div');
+    t.className = 'custom-toast';
+    t.style.borderLeftColor = borderColor;
+    t.textContent = msg;
+    c.appendChild(t);
+    setTimeout(() => t.remove(), 3200);
   }
 
-  function onPosition(pos) {
-    const lat = pos.coords.latitude
-    const lng = pos.coords.longitude
-    const acc = pos.coords.accuracy
+  /* =========================================================================
+     2. STATE & STORAGE
+     ========================================================================= */
+  const state = {
+    profile: JSON.parse(localStorage.getItem('gr_profile') || '{"name":"Rider","vehicle":"KA-05-GR-2026"}'),
+    theme: localStorage.getItem('gr_theme') || 'light',
+    mapTheme: localStorage.getItem('gr_map_theme') || 'bright',
+    ghost: localStorage.getItem('gr_ghost') === 'true',
+    coords: { lat: 12.9352, lng: 77.6245, accuracy: 0, source: 'default' },
+    filter: 'live',
+    tapPinMode: false,
+    lanes: JSON.parse(localStorage.getItem('gr_lanes') || 'null') || [
+      { id: 'lane-1', driver: 'Ananya', vehicle: '🛵', plate: 'KA-05-XY-9876', route: 'Koramangala → Indiranagar', seats: 1, maxSeats: 2, fare: 25, time: 'Leaving in 5m', lat: 12.9352, lng: 77.6245, live: true, mine: false },
+      { id: 'lane-2', driver: 'Rohit', vehicle: '🚗', plate: 'KA-01-AB-1234', route: 'HSR Layout → MG Road', seats: 3, maxSeats: 4, fare: 40, time: 'Leaving now', lat: 12.9121, lng: 77.6446, live: true, mine: false },
+      { id: 'lane-3', driver: 'Meera', vehicle: '🛺', plate: 'KA-03-RT-4410', route: 'Jayanagar → Silk Board', seats: 2, maxSeats: 3, fare: 15, time: '10:30 AM', lat: 12.9299, lng: 77.5824, live: false, mine: false }
+    ],
+    posts: JSON.parse(localStorage.getItem('gr_posts') || 'null') || [
+      { id: 'p-1', author: 'Ananya', tag: 'Traffic', title: '100ft Road moving smoothly', body: 'Just crossed Domlur flyover — zero bottleneck right now.', likes: 7, time: '4m ago' },
+      { id: 'p-2', author: 'Rohit', tag: 'Carpool', title: 'Daily HSR → MG Road 9:15 AM', body: '3 seats open weekdays, split fuel via UPI.', likes: 12, time: '18m ago' }
+    ],
+    messages: JSON.parse(localStorage.getItem('gr_messages') || 'null') || [
+      { from: 'System', text: 'Welcome to GullyRadar Peer Chat! Connect to a local geohash mesh or DM a peer ID.', mine: false, time: 'Now' }
+    ]
+  };
 
-    clog(`GPS fix: ${lat.toFixed(5)}, ${lng.toFixed(5)} ±${Math.round(acc)}m`)
+  /* =========================================================================
+     3. THEME & NAVIGATION
+     ========================================================================= */
+  function applyTheme(theme) {
+    state.theme = theme;
+    localStorage.setItem('gr_theme', theme);
+    document.documentElement.setAttribute('data-theme', theme);
+    document.getElementById('theme-icon').className = theme === 'dark' ? 'bi bi-sun' : 'bi bi-moon-stars';
+  }
+  function toggleTheme() { applyTheme(state.theme === 'dark' ? 'light' : 'dark'); }
 
-    // Update badge
-    document.getElementById('gps-badge').textContent = '🟢 GPS Active'
-    document.getElementById('gps-badge').className = 'text-xs px-3 py-1 rounded-full font-medium bg-green-500/20 text-green-400 border border-green-500/30'
+  function switchTab(tab) {
+    document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+    document.getElementById(`view-${tab}`)?.classList.add('active');
+    document.querySelectorAll('.nav-link, .bnav-btn').forEach(el => {
+      el.classList.toggle('active', el.dataset.tab === tab);
+    });
+    if (tab === 'map' && map) setTimeout(() => map.invalidateSize(), 120);
+  }
 
-    // Update stats bar
-    document.getElementById('stat-lat').textContent = lat.toFixed(5)
-    document.getElementById('stat-lng').textContent = lng.toFixed(5)
-    document.getElementById('stat-acc').textContent = Math.round(acc) + 'm'
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
-    // Show recenter button
-    document.getElementById('recenter-btn').classList.remove('hidden')
+  /* =========================================================================
+     4. LEAFLET MAP (Free OSM / Esri / Topo — ZERO API KEY WATERMARKS!)
+     ========================================================================= */
+  const MAP_THEMES = {
+    bright: { url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', attr: '&copy; OpenStreetMap', filter: 'none' },
+    dark: { url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', attr: '&copy; OpenStreetMap', filter: 'invert(1) hue-rotate(180deg) brightness(0.95) contrast(1.05) saturate(0.75)' },
+    satellite: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attr: '&copy; Esri', filter: 'none' },
+    terrain: { url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', attr: '&copy; OpenTopoMap', filter: 'none' }
+  };
+
+  let map, tileLayer, userMarker, userCircle, trackLine;
+  let laneMarkers = [];
+
+  function initMap() {
+    map = L.map('map', { zoomControl: false }).setView([state.coords.lat, state.coords.lng], 13);
+    setMapTheme(state.mapTheme);
+
+    map.on('click', (e) => {
+      if (!state.tapPinMode) return;
+      state.tapPinMode = false;
+      updateUserLocation(e.latlng.lat, e.latlng.lng, 25, 'manual');
+      showToast('Location pinned manually ✓');
+    });
+
+    renderMapMarkers();
+    logEvent('Leaflet map initialized with OpenStreetMap (no API key needed)', 'success');
+  }
+
+  function setMapTheme(name) {
+    const def = MAP_THEMES[name] || MAP_THEMES.bright;
+    state.mapTheme = name;
+    localStorage.setItem('gr_map_theme', name);
+    const sel = document.getElementById('set-map-style');
+    if (sel) sel.value = name;
+    if (tileLayer) map.removeLayer(tileLayer);
+    tileLayer = L.tileLayer(def.url, { attribution: def.attr, maxZoom: 19 }).addTo(map);
+    const pane = map.getPane('tilePane');
+    if (pane) pane.style.filter = def.filter;
+  }
+
+  function cycleMapTheme() {
+    const order = ['bright', 'dark', 'satellite', 'terrain'];
+    const next = order[(order.indexOf(state.mapTheme) + 1) % order.length];
+    setMapTheme(next);
+    showToast(`Map style: ${next}`);
+  }
+
+  function enableTapPinMode() {
+    state.tapPinMode = true;
+    showToast('Tap anywhere on the map to set your position');
+  }
+
+  function recenterMap() {
+    map.flyTo([state.coords.lat, state.coords.lng], 15, { duration: 0.9 });
+  }
+
+  function setMapFilter(filter, btn) {
+    state.filter = filter;
+    document.querySelectorAll('.map-chip').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    renderMapMarkers();
+  }
+
+  function renderMapMarkers() {
+    laneMarkers.forEach(m => map.removeLayer(m));
+    laneMarkers = [];
+    const filtered = state.lanes.filter(l => {
+      if (state.filter === 'live') return l.live;
+      if (state.filter === 'seats') return l.seats > 0;
+      if (state.filter === 'mine') return l.mine;
+      return true;
+    });
+
+    filtered.forEach(lane => {
+      const icon = L.divIcon({
+        className: '',
+        html: `<div style="background:var(--surface);border:2px solid var(--primary);border-radius:12px;padding:3px 7px;font-size:15px;box-shadow:0 4px 10px rgba(0,0,0,0.2);white-space:nowrap;">${lane.vehicle} <span style="font-size:11px;font-weight:700;color:var(--text);">₹${lane.fare}</span></div>`,
+        iconSize: [70, 28],
+        iconAnchor: [35, 14]
+      });
+      const m = L.marker([lane.lat, lane.lng], { icon }).addTo(map);
+      m.bindPopup(`
+        <div style="min-width:170px;font-family:Inter,sans-serif;">
+          <strong>${lane.vehicle} ${lane.driver}</strong><br/>
+          <span style="font-size:12px;color:#475569;">${lane.route}</span><br/>
+          <div style="margin-top:6px;display:flex;gap:6px;">
+            <button onclick="trackLane('${lane.id}')" style="background:#2563eb;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer;">Track Route</button>
+          </div>
+        </div>
+      `);
+      laneMarkers.push(m);
+    });
+  }
+
+  /* =========================================================================
+     5. GEOLOCATION WITH GRACEFUL FALLBACK
+     ========================================================================= */
+  let geoWatchId = null;
+
+  function requestGPS(manualRetry = false) {
+    if (state.ghost) {
+      setGpsBadge('Ghost Mode', 'error');
+      return;
+    }
+    if (!navigator.geolocation) {
+      handleGeoDenied('Geolocation not supported');
+      return;
+    }
+    if (geoWatchId) navigator.geolocation.clearWatch(geoWatchId);
+    setGpsBadge('Locating…', '');
+
+    geoWatchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        document.getElementById('geo-fallback-banner').classList.add('hidden');
+        updateUserLocation(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, 'gps');
+        if (manualRetry) recenterMap();
+      },
+      (err) => handleGeoDenied(err.message),
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 12000 }
+    );
+  }
+
+  function handleGeoDenied(msg) {
+    logEvent(`GPS unavailable (${msg}) — using fallback area`, 'warn');
+    setGpsBadge('Area Mode', 'error');
+    document.getElementById('geo-fallback-banner').classList.remove('hidden');
+    updateUserLocation(state.coords.lat, state.coords.lng, 0, 'fallback');
+  }
+
+  function setGpsBadge(text, cls) {
+    const pill = document.getElementById('gps-pill');
+    pill.className = `gps-pill ${cls}`;
+    document.getElementById('gps-pill-text').textContent = text;
+  }
+
+  function updateUserLocation(lat, lng, acc, source) {
+    state.coords = { lat, lng, accuracy: acc, source };
+    if (source === 'gps') setGpsBadge(`GPS ±${Math.round(acc)}m`, 'active');
+    else if (source === 'manual') setGpsBadge('Pinned', 'active');
+
+    document.getElementById('coords-pill').textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)} · ${source.toUpperCase()}`;
+    updateGeohash(lat, lng);
 
     if (!userMarker) {
-      userMarker = L.marker([lat, lng], { icon: dotIcon(), zIndexOffset: 1000 })
-        .addTo(map)
-        .bindPopup('<b>You are here</b><br>Accuracy: ' + Math.round(acc) + 'm')
-      userCircle = L.circle([lat, lng], {
-        radius: acc,
-        color: '#3b82f6',
-        fillColor: '#3b82f6',
-        fillOpacity: 0.1,
-        weight: 1,
-      }).addTo(map)
-      map.flyTo([lat, lng], 15, { animate: true, duration: 2 })
+      const dot = L.divIcon({ className: '', html: '<div class="user-radar-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] });
+      userMarker = L.marker([lat, lng], { icon: dot, zIndexOffset: 1000 }).addTo(map);
+      userCircle = L.circle([lat, lng], { radius: acc || 150, color: '#2563eb', fillOpacity: 0.08, weight: 1 }).addTo(map);
+      if (source === 'gps') map.flyTo([lat, lng], 15, { duration: 1.2 });
     } else {
-      userMarker.setLatLng([lat, lng])
-      userCircle.setLatLng([lat, lng]).setRadius(acc)
+      userMarker.setLatLng([lat, lng]);
+      userCircle.setLatLng([lat, lng]).setRadius(acc || 150);
     }
-
-    hideError()
   }
 
-  function onGeoError(err) {
-    clog('Geo error: ' + err.message, 'error')
-    showError(err.message)
+  /* =========================================================================
+     6. OSRM LIVE ROUTE TRACKING & NOMINATIM SEARCH (Steeradar Core)
+     ========================================================================= */
+  async function trackLane(laneId) {
+    const lane = state.lanes.find(l => l.id === laneId);
+    if (!lane) return;
+    switchTab('map');
+    document.getElementById('track-hud').classList.remove('hidden');
+    document.getElementById('track-title').textContent = `${lane.vehicle} ${lane.driver} · ${lane.route}`;
+    document.getElementById('track-meta').textContent = 'Fetching OSRM driving route...';
+
+    try {
+      const url = `https://router.project-osrm.org/route/v1/driving/${state.coords.lng},${state.coords.lat};${lane.lng},${lane.lat}?overview=full&geometries=geojson`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (data.routes && data.routes[0]) {
+        const route = data.routes[0];
+        const coords = route.geometry.coordinates.map(c => [c[1], c[0]]);
+        if (trackLine) map.removeLayer(trackLine);
+        trackLine = L.polyline(coords, { color: '#00b88a', weight: 5, dashArray: '8, 8' }).addTo(map);
+        map.fitBounds(trackLine.getBounds(), { padding: [60, 60] });
+        const km = (route.distance / 1000).toFixed(1);
+        const mins = Math.max(1, Math.round(route.duration / 60));
+        document.getElementById('track-meta').textContent = `${km} km · ~${mins} min away · ${lane.seats} seats`;
+        logEvent(`OSRM route drawn: ${km} km, ${mins} min`, 'success');
+      }
+    } catch (e) {
+      document.getElementById('track-meta').textContent = 'Route preview unavailable offline';
+      logEvent(`OSRM route failed: ${e.message}`, 'warn');
+    }
   }
 
-  function showError(msg) {
-    document.getElementById('geo-error-msg').textContent = msg
-    document.getElementById('geo-error').classList.remove('hidden')
-  }
-  function hideError() {
-    document.getElementById('geo-error').classList.add('hidden')
+  function stopTracking() {
+    if (trackLine) { map.removeLayer(trackLine); trackLine = null; }
+    document.getElementById('track-hud').classList.add('hidden');
   }
 
-  clog('All modules ready ✓')
+  let searchTimeout = null;
+  document.getElementById('map-search-input').addEventListener('input', (e) => {
+    const q = e.target.value.trim();
+    document.getElementById('map-search-clear').classList.toggle('hidden', !q);
+    clearTimeout(searchTimeout);
+    if (q.length < 3) {
+      document.getElementById('map-search-results').classList.add('hidden');
+      return;
+    }
+    searchTimeout = setTimeout(async () => {
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}`);
+        const items = await res.json();
+        const box = document.getElementById('map-search-results');
+        box.innerHTML = items.map(it => `<div class="search-result-item" onclick="selectSearchPlace(${it.lat},${it.lon},'${it.display_name.replace(/'/g,'')}')"><i class="bi bi-geo-alt text-primary"></i><span>${it.display_name}</span></div>`).join('');
+        box.classList.toggle('hidden', items.length === 0);
+      } catch (err) { logEvent(`Search error: ${err.message}`, 'warn'); }
+    }, 350);
+  });
+
+  function selectSearchPlace(lat, lon, label) {
+    map.flyTo([lat, lon], 15);
+    document.getElementById('map-search-results').classList.add('hidden');
+    showToast(label.split(',')[0]);
+  }
+  function clearMapSearch() {
+    document.getElementById('map-search-input').value = '';
+    document.getElementById('map-search-clear').classList.add('hidden');
+    document.getElementById('map-search-results').classList.add('hidden');
+  }
+
+  /* =========================================================================
+     7. LANES & HIVE RENDERING
+     ========================================================================= */
+  function renderLanes() {
+    const grid = document.getElementById('lanes-grid');
+    document.getElementById('badge-lanes').textContent = state.lanes.length;
+    document.getElementById('stat-lanes-count').textContent = state.lanes.length;
+    document.getElementById('stat-seats-count').textContent = state.lanes.reduce((a, b) => a + Number(b.seats || 0), 0);
+    document.getElementById('stat-posts-count').textContent = state.posts.length;
+
+    grid.innerHTML = state.lanes.map(l => {
+      const pct = Math.min(100, Math.round(((l.maxSeats - l.seats) / Math.max(1, l.maxSeats)) * 100));
+      return `
+        <div class="lane-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div style="width:40px;height:40px;border-radius:12px;background:var(--primary-light);display:grid;place-items:center;font-size:1.3rem;">${l.vehicle}</div>
+              <div>
+                <div style="font-weight:700;font-size:0.92rem;">${l.driver}</div>
+                <div style="font-size:0.72rem;color:var(--muted);">${l.plate || 'Community'} · ${l.time}</div>
+              </div>
+            </div>
+            <span class="pill-badge emerald">${l.fare > 0 ? '₹' + l.fare : 'Free'}</span>
+          </div>
+          <div style="font-weight:600;font-size:0.88rem;">${l.route}</div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--muted);margin-bottom:4px;">
+              <span>${l.seats} seats available</span><span>${pct}% full</span>
+            </div>
+            <div class="occupancy-bar"><div class="occupancy-fill" style="width:${pct}%"></div></div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:4px;">
+            <button class="btn-primary-grad" style="flex:1;justify-content:center;" onclick="trackLane('${l.id}')"><i class="bi bi-cursor-fill"></i> Track</button>
+            <button class="btn-outline" onclick="switchTab('chat')"><i class="bi bi-chat-dots"></i> Chat</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function submitNewLane(e) {
+    e.preventDefault();
+    const lane = {
+      id: 'lane-' + Date.now(),
+      driver: state.profile.name,
+      plate: state.profile.vehicle,
+      vehicle: document.getElementById('lane-vehicle').value,
+      route: document.getElementById('lane-route').value.trim(),
+      seats: Number(document.getElementById('lane-seats').value),
+      maxSeats: Number(document.getElementById('lane-seats').value),
+      time: document.getElementById('lane-time').value.trim(),
+      fare: Number(document.getElementById('lane-fare').value),
+      lat: state.coords.lat + (Math.random() - 0.5) * 0.008,
+      lng: state.coords.lng + (Math.random() - 0.5) * 0.008,
+      live: true,
+      mine: true
+    };
+    state.lanes.unshift(lane);
+    localStorage.setItem('gr_lanes', JSON.stringify(state.lanes));
+    renderLanes();
+    renderMapMarkers();
+    closeModal('lane-modal');
+    showToast('Lane published ✓');
+  }
+
+  function renderHive() {
+    const stories = ['Ananya', 'Rohit', 'Meera', 'Arjun', state.profile.name];
+    document.getElementById('hive-stories').innerHTML = stories.map(s => `
+      <div class="story-item" onclick="showToast('${s} is active nearby')">
+        <div class="story-ring"><div class="story-inner">${s.substring(0, 2).toUpperCase()}</div></div>
+        <span class="story-name">${s}</span>
+      </div>
+    `).join('');
+
+    document.getElementById('hive-posts').innerHTML = state.posts.map(p => `
+      <div class="card">
+        <div class="card-body">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="font-size:0.88rem;">${p.author} <span style="color:var(--muted);font-weight:400;font-size:0.75rem;">· ${p.time}</span></strong>
+            <span class="pill-badge">${p.tag}</span>
+          </div>
+          <h4 style="font-family:'Outfit',sans-serif;font-weight:700;margin-bottom:4px;">${p.title}</h4>
+          <p style="font-size:0.84rem;color:var(--muted);margin-bottom:10px;">${p.body}</p>
+          <button class="btn-outline" onclick="likePost('${p.id}')"><i class="bi bi-heart-fill" style="color:var(--danger);"></i> ${p.likes}</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function likePost(id) {
+    const p = state.posts.find(x => x.id === id);
+    if (p) { p.likes++; localStorage.setItem('gr_posts', JSON.stringify(state.posts)); renderHive(); }
+  }
+
+  function submitNewPost(e) {
+    e.preventDefault();
+    state.posts.unshift({
+      id: 'p-' + Date.now(),
+      author: state.profile.name,
+      title: document.getElementById('post-title').value.trim(),
+      body: document.getElementById('post-body').value.trim(),
+      tag: document.getElementById('post-tag').value.trim() || 'Community',
+      likes: 1,
+      time: 'Just now'
+    });
+    localStorage.setItem('gr_posts', JSON.stringify(state.posts));
+    renderHive();
+    renderLanes();
+    closeModal('post-modal');
+    showToast('Posted to Hive ✓');
+  }
+
+  /* =========================================================================
+     8. GEOHASH MESH, PEERJS CHAT & WEB BLUETOOTH (Fabludar + Steeradar)
+     ========================================================================= */
+  let peer = null;
+  let activeConns = [];
+  let currentGeohash = '';
+
+  function encodeGeohash(lat, lng, precision = 6) {
+    const base32 = '0123456789bcdefghjkmnpqrstuvwxyz';
+    let idx = 0, bit = 0, evenBit = true, geohash = '';
+    let latMin = -90, latMax = 90, lonMin = -180, lonMax = 180;
+    while (geohash.length < precision) {
+      if (evenBit) {
+        const mid = (lonMin + lonMax) / 2;
+        if (lng >= mid) { idx = idx * 2 + 1; lonMin = mid; } else { idx = idx * 2; lonMax = mid; }
+      } else {
+        const mid = (latMin + latMax) / 2;
+        if (lat >= mid) { idx = idx * 2 + 1; latMin = mid; } else { idx = idx * 2; latMax = mid; }
+      }
+      evenBit = !evenBit;
+      if (++bit === 5) { geohash += base32.charAt(idx); bit = 0; idx = 0; }
+    }
+    return geohash;
+  }
+
+  function updateGeohash(lat, lng) {
+    currentGeohash = encodeGeohash(lat, lng, 6);
+    document.getElementById('geohash-pill').textContent = `Geohash: ${currentGeohash}`;
+  }
+
+  function initPeer() {
+    if (typeof Peer === 'undefined') return;
+    const cleanVeh = (state.profile.vehicle || 'rider').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    const myId = `gr-${cleanVeh}-${Math.floor(100 + Math.random() * 900)}`;
+    peer = new Peer(myId);
+    peer.on('open', (id) => {
+      document.getElementById('peer-id-pill').textContent = `Peer ID: ${id}`;
+      logEvent(`PeerJS ready: ${id}`, 'success');
+    });
+    peer.on('connection', (conn) => attachPeerConn(conn));
+    peer.on('error', (err) => logEvent(`PeerJS: ${err.type}`, 'warn'));
+  }
+
+  function attachPeerConn(conn) {
+    activeConns.push(conn);
+    document.getElementById('stat-peers-count').textContent = activeConns.length;
+    conn.on('data', (data) => {
+      appendMessage(data.from || conn.peer, data.text, false);
+    });
+    showToast(`Connected to peer ${conn.peer}`);
+  }
+
+  function connectToPeer() {
+    const id = document.getElementById('target-peer-input').value.trim();
+    if (!id || !peer) return;
+    const conn = peer.connect(id);
+    conn.on('open', () => attachPeerConn(conn));
+  }
+
+  function joinGeohashMesh() {
+    document.getElementById('mesh-status-badge').textContent = `Room ${currentGeohash} Active`;
+    showToast(`Joined geohash mesh ${currentGeohash}`);
+    logEvent(`Joined geohash room gr-loc-${currentGeohash}`, 'info');
+  }
+
+  async function scanBluetooth() {
+    const out = document.getElementById('ble-results');
+    if (!navigator.bluetooth) {
+      out.textContent = 'Web Bluetooth is not supported on this browser.';
+      return;
+    }
+    try {
+      const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true });
+      out.innerHTML = `<span class="pill-badge emerald">Found BLE device: ${dev.name || dev.id}</span>`;
+    } catch (e) {
+      out.textContent = `BLE scan cancelled: ${e.message}`;
+    }
+  }
+
+  function renderChat() {
+    const box = document.getElementById('chat-messages');
+    box.innerHTML = state.messages.map(m => `
+      <div class="msg-bubble ${m.mine ? 'mine' : ''}">
+        <div>${m.text}</div>
+        <div class="msg-meta">${m.from} · ${m.time}</div>
+      </div>
+    `).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function appendMessage(from, text, mine) {
+    state.messages.push({ from, text, mine, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+    localStorage.setItem('gr_messages', JSON.stringify(state.messages));
+    renderChat();
+  }
+
+  function sendChatMessage(e) {
+    e.preventDefault();
+    const inp = document.getElementById('chat-input');
+    const text = inp.value.trim();
+    if (!text) return;
+    inp.value = '';
+    appendMessage(state.profile.name, text, true);
+    activeConns.forEach(c => { if (c.open) c.send({ from: state.profile.name, text }); });
+  }
+
+  /* =========================================================================
+     9. PROFILE & BOOT
+     ========================================================================= */
+  function saveProfile() {
+    state.profile.name = document.getElementById('set-name').value.trim() || 'Rider';
+    state.profile.vehicle = document.getElementById('set-vehicle').value.trim() || 'KA-05-GR-2026';
+    localStorage.setItem('gr_profile', JSON.stringify(state.profile));
+    syncProfileUI();
+    showToast('Profile saved ✓');
+  }
+
+  function syncProfileUI() {
+    document.getElementById('header-username').textContent = state.profile.name;
+    document.getElementById('header-avatar').textContent = state.profile.name.substring(0, 2).toUpperCase();
+    document.getElementById('set-name').value = state.profile.name;
+    document.getElementById('set-vehicle').value = state.profile.vehicle;
+    document.getElementById('set-ghost').checked = state.ghost;
+    document.getElementById('set-api-url').value = localStorage.getItem('gr_api_url') || '';
+    document.getElementById('hive-greeting').textContent = `Hey ${state.profile.name}, welcome to GullyRadar 👋`;
+  }
+
+  function toggleGhostMode(val) {
+    state.ghost = val;
+    localStorage.setItem('gr_ghost', String(val));
+    if (val) setGpsBadge('Ghost Mode', 'error');
+    else requestGPS(true);
+  }
+
+  // Boot sequence
+  applyTheme(state.theme);
+  syncProfileUI();
+  initMap();
+  renderLanes();
+  renderHive();
+  renderChat();
+  initPeer();
+  requestGPS(false);
 </script>
 </body>
 </html>
