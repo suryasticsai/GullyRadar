@@ -869,6 +869,10 @@
         <span id="gps-pill-text">Locating…</span>
       </button>
 
+      <button class="btn-icon" onclick="openModal('ai-modal')" title="Ask RAGina AI">
+        <i class="bi bi-stars" style="color:var(--primary);"></i>
+      </button>
+
       <button class="btn-icon" onclick="toggleTheme()" title="Toggle Light/Dark Theme">
         <i id="theme-icon" class="bi bi-moon-stars"></i>
       </button>
@@ -877,7 +881,11 @@
         <i class="bi bi-terminal"></i>
       </button>
 
-      <div class="user-chip" onclick="switchTab('settings')" title="Profile & Settings">
+      <button id="btn-auth" class="btn-outline" onclick="openAuthModal('login')" style="padding:0.38rem 0.75rem;">
+        <i class="bi bi-person-lock"></i> <span>Sign In</span>
+      </button>
+
+      <div id="header-user-chip" class="user-chip hidden" onclick="switchTab('settings')" title="Profile & Settings">
         <div class="user-avatar" id="header-avatar">GR</div>
         <span class="user-name-label" id="header-username">Rider</span>
       </div>
@@ -939,7 +947,7 @@
 
       <!-- Coords Pill -->
       <div class="map-coords-pill" id="coords-pill">
-        20.59370, 78.96290 · Default
+        17.38500, 78.48670 · Hyderabad
       </div>
 
       <!-- Geolocation Denied / Fallback Banner (never blocks map!) -->
@@ -1057,22 +1065,41 @@
       </div>
     </section>
 
-    <!-- 5. PEER CHAT -->
+    <!-- 5. PEER CHAT (Sandesai WebRTC + Voice + Chunked File Transfer) -->
     <section id="view-chat" class="view-section">
       <div class="container-max">
-        <div class="card chat-box">
-          <div class="card-header">
+        <div id="incoming-call-bar" class="card hidden" style="border-left:4px solid var(--success);margin-bottom:0.75rem;">
+          <div class="card-body" style="display:flex;justify-content:space-between;align-items:center;padding:0.75rem 1rem;">
             <div>
-              <h4 id="chat-room-title">Neighborhood Broadcast</h4>
-              <span style="font-size:0.74rem;color:var(--muted);" id="chat-peer-sub">P2P WebRTC + Local History</span>
+              <strong id="incoming-call-from">Incoming Voice Call</strong>
+              <div style="font-size:0.75rem;color:var(--muted);">PeerJS WebRTC Audio</div>
             </div>
-            <div style="display:flex;gap:6px;">
-              <input type="text" id="target-peer-input" class="form-input" placeholder="Peer ID to DM..." style="width:160px;padding:0.35rem 0.65rem;" />
+            <div style="display:flex;gap:8px;">
+              <button class="btn-primary-grad" style="background:var(--success);" onclick="answerVoiceCall()"><i class="bi bi-telephone-fill"></i> Answer</button>
+              <button class="btn-outline" style="color:var(--danger);" onclick="endVoiceCall()">Decline</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card chat-box">
+          <div class="card-header" style="flex-wrap:wrap;gap:8px;">
+            <div>
+              <h4 id="chat-room-title">Hyderabad Peer Chat</h4>
+              <span style="font-size:0.74rem;color:var(--muted);" id="chat-peer-sub">P2P WebRTC · Voice · 16KB Chunked Files</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <input type="text" id="target-peer-input" class="form-input" placeholder="Peer ID..." style="width:130px;padding:0.35rem 0.65rem;" />
               <button class="btn-outline" onclick="connectToPeer()">Connect</button>
+              <button class="btn-outline" id="btn-voice-call" onclick="startVoiceCall()" title="Start WebRTC Voice Call"><i class="bi bi-telephone"></i></button>
+              <button class="btn-outline" onclick="shareInviteLink()" title="Copy Invite Link"><i class="bi bi-share"></i></button>
             </div>
           </div>
           <div class="chat-messages" id="chat-messages"></div>
+          <audio id="remote-audio" autoplay class="hidden"></audio>
           <form class="chat-input-row" onsubmit="sendChatMessage(event)">
+            <input type="file" id="chat-file-input" class="hidden" onchange="sendChatFile(event)" />
+            <button type="button" class="btn-outline" onclick="document.getElementById('chat-file-input').click()" title="Send Photo/File (P2P)"><i class="bi bi-paperclip"></i></button>
+            <button type="button" class="btn-outline" id="btn-mic-chat" onclick="startVoiceToText('chat-input')" title="Voice to Text"><i class="bi bi-mic"></i></button>
             <input type="text" id="chat-input" class="form-input" placeholder="Message nearby riders..." autocomplete="off" />
             <button type="submit" class="btn-primary-grad"><i class="bi bi-send-fill"></i></button>
           </form>
@@ -1084,7 +1111,10 @@
     <section id="view-settings" class="view-section">
       <div class="container-max">
         <div class="card">
-          <div class="card-header"><h4><i class="bi bi-person-badge"></i> Rider Identity</h4></div>
+          <div class="card-header">
+            <h4><i class="bi bi-person-badge"></i> Account & Rider Identity</h4>
+            <button id="btn-settings-auth" class="btn-outline" onclick="handleSettingsAuth()">Sign In / Sign Up</button>
+          </div>
           <div class="card-body" style="display:grid;gap:0.85rem;">
             <div>
               <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Display Name</label>
@@ -1092,7 +1122,7 @@
             </div>
             <div>
               <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Vehicle / Plate ID</label>
-              <input type="text" id="set-vehicle" class="form-input" placeholder="e.g. KA-05-XY-1234" />
+              <input type="text" id="set-vehicle" class="form-input" placeholder="e.g. TS-09-AB-1234" />
             </div>
             <div>
               <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">UPI ID (Optional, for zero-commission ride settlement)</label>
@@ -1102,30 +1132,9 @@
               <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Emergency Contact (Optional, for SOS)</label>
               <input type="tel" id="set-sos-phone" class="form-input" placeholder="e.g. +919876543210" />
             </div>
-            <button class="btn-primary-grad" style="width:fit-content;" onclick="saveProfile()">Save Profile</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <h4><i class="bi bi-filetype-yml text-primary"></i> GitHub YAML Backend</h4>
-            <span class="pill-badge emerald" id="yaml-sync-badge">YAML Connected</span>
-          </div>
-          <div class="card-body" style="display:grid;gap:0.85rem;">
-            <p style="font-size:0.78rem;color:var(--muted);">
-              Reads <code>./data/db.yml</code> directly from GitHub Pages (zero server). Optionally add a fine-grained GitHub Token (<code>Actions: Read &amp; Write</code>) to persist new lanes, posts, and messages back to <code>data/db.yml</code> via <code>.github/workflows/backend.yml</code>.
-            </p>
-            <div>
-              <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">GitHub Repo (owner/repo)</label>
-              <input type="text" id="set-gh-repo" class="form-input" placeholder="suryasticsai/GullyRadar" onchange="localStorage.setItem('gr_gh_repo', this.value)" />
-            </div>
-            <div>
-              <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">GitHub Token (Optional, stored locally in browser)</label>
-              <input type="password" id="set-gh-token" class="form-input" placeholder="github_pat_..." onchange="localStorage.setItem('gr_gh_token', this.value); updateBackendBadge();" />
-            </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn-primary-grad" onclick="syncYamlBackend(true)"><i class="bi bi-arrow-repeat"></i> Sync YAML DB Now</button>
-              <a class="btn-outline" href="./data/db.yml" target="_blank" style="text-decoration:none;"><i class="bi bi-file-code"></i> View data/db.yml</a>
+              <button class="btn-primary-grad" onclick="saveProfile()">Save Profile</button>
+              <button class="btn-outline" onclick="shareInviteLink()"><i class="bi bi-link-45deg"></i> Share Invite Link</button>
             </div>
           </div>
         </div>
@@ -1152,9 +1161,12 @@
               </div>
               <input type="checkbox" id="set-ghost" onchange="toggleGhostMode(this.checked)" style="width:20px;height:20px;" />
             </div>
-            <div>
-              <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Apps Script Backend URL (Optional Universal DB)</label>
-              <input type="url" id="set-api-url" class="form-input" placeholder="https://script.google.com/macros/s/.../exec" onchange="localStorage.setItem('gr_api_url', this.value)" />
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <div style="font-weight:600;font-size:0.88rem;">Reset Local Data</div>
+                <div style="font-size:0.75rem;color:var(--muted);">Clear cached lanes, posts, and chat history on this device</div>
+              </div>
+              <button class="btn-outline" style="color:var(--danger);border-color:rgba(239,68,68,0.35);" onclick="clearLocalData()">Clear</button>
             </div>
           </div>
         </div>
@@ -1181,7 +1193,7 @@
       <button class="btn-icon" onclick="closeModal('lane-modal')"><i class="bi bi-x-lg"></i></button>
     </div>
     <form class="card-body" style="display:grid;gap:0.75rem;" onsubmit="submitNewLane(event)">
-      <input type="text" id="lane-route" class="form-input" placeholder="Route (e.g. Koramangala → Indiranagar)" required />
+      <input type="text" id="lane-route" class="form-input" placeholder="Route (e.g. Secunderabad → Gachibowli)" required />
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <select id="lane-vehicle" class="form-input">
           <option value="🚗">🚗 Car</option>
@@ -1232,6 +1244,49 @@
       <button class="btn-outline" style="justify-content:center;padding:0.7rem;" onclick="triggerSosAlert()">
         <i class="bi bi-share-fill"></i> Share Live Location + Alert Contact
       </button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== AUTH MODAL (Login / Sign Up) ===== -->
+<div id="auth-modal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="card-header">
+      <h4 id="auth-modal-title"><i class="bi bi-person-lock text-primary"></i> Sign In to GullyRadar</h4>
+      <button class="btn-icon" onclick="closeModal('auth-modal')"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="card-body" style="display:grid;gap:0.85rem;">
+      <div style="display:flex;gap:8px;">
+        <button type="button" id="tab-auth-login" class="btn-primary-grad" style="flex:1;justify-content:center;" onclick="setAuthMode('login')">Sign In</button>
+        <button type="button" id="tab-auth-signup" class="btn-outline" style="flex:1;justify-content:center;" onclick="setAuthMode('signup')">Sign Up</button>
+      </div>
+      <form style="display:grid;gap:0.75rem;" onsubmit="submitAuth(event)">
+        <input type="text" id="auth-name" class="form-input hidden" placeholder="Full Name" />
+        <input type="text" id="auth-handle" class="form-input" placeholder="Phone or Username (e.g. surya)" required />
+        <input type="text" id="auth-vehicle" class="form-input hidden" placeholder="Vehicle Plate (optional, e.g. TS-09-AB-1234)" />
+        <input type="password" id="auth-pin" class="form-input" placeholder="4-6 digit PIN" minlength="4" maxlength="6" required />
+        <button type="submit" id="auth-submit-btn" class="btn-primary-grad" style="justify-content:center;padding:0.7rem;">Sign In</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ===== RAGINA AI COMMUTE ASSISTANT MODAL (Sandesai USP) ===== -->
+<div id="ai-modal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="card-header">
+      <h4><i class="bi bi-stars text-primary"></i> Ask RAGina · Hyderabad Guide</h4>
+      <button class="btn-icon" onclick="closeModal('ai-modal')"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="card-body" style="display:grid;gap:0.75rem;">
+      <div id="ai-answer-box" style="min-height:80px;max-height:220px;overflow-y:auto;background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:0.75rem;font-size:0.84rem;line-height:1.45;">
+        Ask me about Hyderabad routes, TGSRTC buses, or nearby stops!
+      </div>
+      <form style="display:flex;gap:8px;" onsubmit="askRaginaSubmit(event)">
+        <button type="button" class="btn-outline" onclick="startVoiceToText('ai-prompt-input')" title="Speak"><i class="bi bi-mic"></i></button>
+        <input type="text" id="ai-prompt-input" class="form-input" placeholder="e.g. Best way from Ameerpet to HITEC City?" required />
+        <button type="submit" class="btn-primary-grad"><i class="bi bi-send-fill"></i></button>
+      </form>
     </div>
   </div>
 </div>
@@ -1317,29 +1372,21 @@
      2. STATE & STORAGE
      ========================================================================= */
   const state = {
-    profile: JSON.parse(localStorage.getItem('gr_profile') || '{"name":"Rider","vehicle":"KA-05-GR-2026","upi":"","sosPhone":""}'),
+    authUser: JSON.parse(localStorage.getItem('gr_session') || 'null'),
+    profile: JSON.parse(localStorage.getItem('gr_profile') || '{"name":"Rider","vehicle":"TS-09-GR-2026","upi":"","sosPhone":""}'),
     theme: localStorage.getItem('gr_theme') || 'light',
     mapTheme: localStorage.getItem('gr_map_theme') || 'bright',
     ghost: localStorage.getItem('gr_ghost') === 'true',
-    coords: { lat: 17.3850, lng: 78.4867, accuracy: 0, source: 'default' },
+    coords: { lat: 17.3850, lng: 78.4867, accuracy: 0, source: 'hyderabad' },
     filter: 'live',
     tapPinMode: false,
     showRtcBuses: false,
     showNearbyPois: false,
     busOccVotes: JSON.parse(localStorage.getItem('gr_bus_occ') || '{}'),
     meter: { open: false, running: false, rate: 12, km: 0, secs: 0, startAt: null, lastCoords: null, timer: null },
-    lanes: JSON.parse(localStorage.getItem('gr_lanes') || 'null') || [
-      { id: 'lane-1', driver: 'Ananya', vehicle: '🛵', plate: 'KA-05-XY-9876', route: 'Koramangala → Indiranagar', seats: 1, maxSeats: 2, fare: 25, time: 'Leaving in 5m', lat: 12.9352, lng: 77.6245, live: true, mine: false },
-      { id: 'lane-2', driver: 'Rohit', vehicle: '🚗', plate: 'KA-01-AB-1234', route: 'HSR Layout → MG Road', seats: 3, maxSeats: 4, fare: 40, time: 'Leaving now', lat: 12.9121, lng: 77.6446, live: true, mine: false },
-      { id: 'lane-3', driver: 'Meera', vehicle: '🛺', plate: 'KA-03-RT-4410', route: 'Jayanagar → Silk Board', seats: 2, maxSeats: 3, fare: 15, time: '10:30 AM', lat: 12.9299, lng: 77.5824, live: false, mine: false }
-    ],
-    posts: JSON.parse(localStorage.getItem('gr_posts') || 'null') || [
-      { id: 'p-1', author: 'Ananya', tag: 'Traffic', title: '100ft Road moving smoothly', body: 'Just crossed Domlur flyover — zero bottleneck right now.', likes: 7, time: '4m ago' },
-      { id: 'p-2', author: 'Rohit', tag: 'Carpool', title: 'Daily HSR → MG Road 9:15 AM', body: '3 seats open weekdays, split fuel via UPI.', likes: 12, time: '18m ago' }
-    ],
-    messages: JSON.parse(localStorage.getItem('gr_messages') || 'null') || [
-      { from: 'System', text: 'Welcome to GullyRadar Peer Chat! Connect to a local geohash mesh or DM a peer ID.', mine: false, time: 'Now' }
-    ]
+    lanes: JSON.parse(localStorage.getItem('gr_lanes') || '[]'),
+    posts: JSON.parse(localStorage.getItem('gr_posts') || '[]'),
+    messages: JSON.parse(localStorage.getItem('gr_messages') || '[]')
   };
 
   /* =========================================================================
@@ -1866,6 +1913,11 @@
     document.getElementById('stat-seats-count').textContent = state.lanes.reduce((a, b) => a + Number(b.seats || 0), 0);
     document.getElementById('stat-posts-count').textContent = state.posts.length;
 
+    if (!state.lanes.length) {
+      grid.innerHTML = `<div class="card"><div class="card-body" style="text-align:center;color:var(--muted);padding:2rem;">No community lanes posted in Hyderabad yet. Tap <strong>+ New Lane</strong> to share a ride, or enable <strong>🚌 Active RTC</strong> on the Pulse Map!</div></div>`;
+      return;
+    }
+
     grid.innerHTML = state.lanes.map(l => {
       const pct = Math.min(100, Math.round(((l.maxSeats - l.seats) / Math.max(1, l.maxSeats)) * 100));
       return `
@@ -1923,13 +1975,18 @@
   }
 
   function renderHive() {
-    const stories = ['Ananya', 'Rohit', 'Meera', 'Arjun', state.profile.name];
-    document.getElementById('hive-stories').innerHTML = stories.map(s => `
-      <div class="story-item" onclick="showToast('${s} is active nearby')">
-        <div class="story-ring"><div class="story-inner">${s.substring(0, 2).toUpperCase()}</div></div>
-        <span class="story-name">${s}</span>
+    const drivers = Array.from(new Set([state.profile.name, ...state.lanes.map(l => l.driver)])).filter(Boolean).slice(0, 8);
+    document.getElementById('hive-stories').innerHTML = drivers.map(s => `
+      <div class="story-item" onclick="showToast('${esc(s)} is active')">
+        <div class="story-ring"><div class="story-inner">${esc(s.substring(0, 2).toUpperCase())}</div></div>
+        <span class="story-name">${esc(s)}</span>
       </div>
     `).join('');
+
+    if (!state.posts.length) {
+      document.getElementById('hive-posts').innerHTML = `<div class="card"><div class="card-body" style="text-align:center;color:var(--muted);padding:2rem;">No Hyderabad updates posted yet. Tap <strong>New Post</strong> to share traffic or meetup info!</div></div>`;
+      return;
+    }
 
     document.getElementById('hive-posts').innerHTML = state.posts.map(p => `
       <div class="card">
@@ -2006,6 +2063,11 @@
     document.getElementById('geohash-pill').textContent = `Geohash: ${currentGeohash}`;
   }
 
+  let activeCall = null;
+  let pendingCall = null;
+  let localAudioStream = null;
+  const incomingFiles = new Map();
+
   function initPeer() {
     if (typeof Peer === 'undefined') return;
     const cleanVeh = (state.profile.vehicle || 'rider').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
@@ -2014,8 +2076,20 @@
     peer.on('open', (id) => {
       document.getElementById('peer-id-pill').textContent = `Peer ID: ${id}`;
       logEvent(`PeerJS ready: ${id}`, 'success');
+      const joinId = new URLSearchParams(location.search).get('join');
+      if (joinId && joinId !== id) {
+        document.getElementById('target-peer-input').value = joinId;
+        connectToPeer();
+        switchTab('chat');
+      }
     });
     peer.on('connection', (conn) => attachPeerConn(conn));
+    peer.on('call', (call) => {
+      pendingCall = call;
+      document.getElementById('incoming-call-from').textContent = `Incoming call from ${call.peer}`;
+      document.getElementById('incoming-call-bar').classList.remove('hidden');
+      showToast(`Incoming call from ${call.peer}`, 'var(--success)');
+    });
     peer.on('error', (err) => logEvent(`PeerJS: ${err.type}`, 'warn'));
   }
 
@@ -2023,9 +2097,147 @@
     activeConns.push(conn);
     document.getElementById('stat-peers-count').textContent = activeConns.length;
     conn.on('data', (data) => {
-      appendMessage(data.from || conn.peer, data.text, false);
+      if (handleIncomingFilePacket(data, conn.peer)) return;
+      if (data && data.type === 'gr-sync-lane' && data.lane) {
+        if (!state.lanes.some(l => l.id === data.lane.id)) {
+          state.lanes.unshift({ ...data.lane, mine: false });
+          localStorage.setItem('gr_lanes', JSON.stringify(state.lanes));
+          renderLanes();
+          renderMapMarkers();
+        }
+        return;
+      }
+      if (data && data.text) appendMessage(data.from || conn.peer, data.text, false);
     });
     showToast(`Connected to peer ${conn.peer}`);
+  }
+
+  function handleIncomingFilePacket(data, fromPeer) {
+    if (!data || !data.type || !data.type.startsWith('sandesai-file-')) return false;
+    if (data.type === 'sandesai-file-meta') {
+      incomingFiles.set(data.fileId, { meta: data, chunks: new Array(data.totalChunks), received: 0 });
+      return true;
+    }
+    if (data.type === 'sandesai-file-chunk') {
+      const st = incomingFiles.get(data.fileId);
+      if (st) { st.chunks[data.chunkIndex] = data.data; st.received++; }
+      return true;
+    }
+    if (data.type === 'sandesai-file-end') {
+      const st = incomingFiles.get(data.fileId);
+      if (!st) return true;
+      const blob = new Blob(st.chunks, { type: st.meta.mimeType });
+      const url = URL.createObjectURL(blob);
+      appendMessage(st.meta.from || fromPeer, `[File] ${st.meta.fileName}`, false, url, st.meta.mimeType);
+      incomingFiles.delete(data.fileId);
+      return true;
+    }
+    return false;
+  }
+
+  async function sendChatFile(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!activeConns.some(c => c.open)) {
+      showToast('Connect to a peer first to send files P2P', 'var(--warning)');
+      return;
+    }
+    const CHUNK = 16 * 1024;
+    const totalChunks = Math.ceil(file.size / CHUNK);
+    const fileId = 'f_' + Date.now();
+    const url = URL.createObjectURL(file);
+    appendMessage(state.profile.name, `[File] ${file.name}`, true, url, file.type);
+
+    for (const conn of activeConns.filter(c => c.open)) {
+      conn.send({ type: 'sandesai-file-meta', fileId, from: state.profile.name, fileName: file.name, mimeType: file.type || 'application/octet-stream', size: file.size, totalChunks });
+      for (let i = 0; i < totalChunks; i++) {
+        const buf = await file.slice(i * CHUNK, Math.min((i + 1) * CHUNK, file.size)).arrayBuffer();
+        conn.send({ type: 'sandesai-file-chunk', fileId, chunkIndex: i, data: buf });
+        if (i % 8 === 0) await new Promise(r => setTimeout(r, 0));
+      }
+      conn.send({ type: 'sandesai-file-end', fileId });
+    }
+    showToast(`Sent ${file.name} ✓`);
+  }
+
+  async function startVoiceCall() {
+    const target = document.getElementById('target-peer-input').value.trim();
+    if (!target || !peer) { showToast('Enter a Peer ID first', 'var(--warning)'); return; }
+    try {
+      localAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      activeCall = peer.call(target, localAudioStream);
+      activeCall.on('stream', (remote) => {
+        const aud = document.getElementById('remote-audio');
+        aud.srcObject = remote;
+        aud.play().catch(() => {});
+        showToast(`Voice connected with ${target} ✓`);
+      });
+      activeCall.on('close', endVoiceCall);
+    } catch (e) { showToast(`Mic error: ${e.message}`, 'var(--danger)'); }
+  }
+
+  async function answerVoiceCall() {
+    if (!pendingCall) return;
+    document.getElementById('incoming-call-bar').classList.add('hidden');
+    try {
+      localAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      pendingCall.answer(localAudioStream);
+      activeCall = pendingCall;
+      pendingCall = null;
+      activeCall.on('stream', (remote) => {
+        const aud = document.getElementById('remote-audio');
+        aud.srcObject = remote;
+        aud.play().catch(() => {});
+        showToast('Voice call connected ✓');
+      });
+      activeCall.on('close', endVoiceCall);
+    } catch (e) { showToast(`Mic error: ${e.message}`, 'var(--danger)'); }
+  }
+
+  function endVoiceCall() {
+    document.getElementById('incoming-call-bar').classList.add('hidden');
+    if (activeCall) { activeCall.close(); activeCall = null; }
+    if (pendingCall) { pendingCall.close(); pendingCall = null; }
+    if (localAudioStream) { localAudioStream.getTracks().forEach(t => t.stop()); localAudioStream = null; }
+  }
+
+  function startVoiceToText(inputId) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { showToast('Speech recognition not supported here', 'var(--warning)'); return; }
+    const rec = new SR();
+    rec.lang = 'en-IN';
+    rec.onresult = (ev) => {
+      const txt = ev.results?.[0]?.[0]?.transcript || '';
+      if (txt) document.getElementById(inputId).value = txt;
+    };
+    rec.start();
+    showToast('Listening...');
+  }
+
+  async function askRaginaSubmit(e) {
+    e.preventDefault();
+    const inp = document.getElementById('ai-prompt-input');
+    const q = inp.value.trim();
+    if (!q) return;
+    const box = document.getElementById('ai-answer-box');
+    box.textContent = 'Thinking...';
+    try {
+      const res = await fetch('https://ragina-crawler-ragina.vercel.app/api/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: `You are RAGina, a Hyderabad commute & GullyRadar assistant. Answer concisely:\n${q}` })
+      });
+      const data = await res.json();
+      const ans = data.text || 'No response.';
+      box.textContent = ans;
+      if (window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(ans.slice(0, 220)));
+      }
+    } catch (err) {
+      box.textContent = 'Could not reach RAGina right now. Try checking your connection.';
+    }
   }
 
   function connectToPeer() {
@@ -2066,18 +2278,30 @@
 
   function renderChat() {
     const box = document.getElementById('chat-messages');
-    box.innerHTML = state.messages.map(m => `
-      <div class="msg-bubble ${m.mine ? 'mine' : ''}">
-        <div>${esc(m.text)}</div>
-        <div class="msg-meta">${esc(m.from)} · ${esc(m.time)}</div>
-      </div>
-    `).join('');
+    if (!state.messages.length) {
+      box.innerHTML = `<div style="text-align:center;color:var(--muted);margin:auto;font-size:0.84rem;">No messages yet. Connect to a Peer ID or share your invite link!</div>`;
+      return;
+    }
+    box.innerHTML = state.messages.map(m => {
+      let media = '';
+      if (m.fileUrl) {
+        media = (m.mimeType || '').startsWith('image/')
+          ? `<img src="${esc(m.fileUrl)}" style="max-width:200px;border-radius:8px;margin-top:6px;display:block;" />`
+          : `<a href="${esc(m.fileUrl)}" download style="color:inherit;text-decoration:underline;font-size:0.78rem;display:block;margin-top:4px;">Download attachment</a>`;
+      }
+      return `
+        <div class="msg-bubble ${m.mine ? 'mine' : ''}">
+          <div>${esc(m.text)}</div>${media}
+          <div class="msg-meta">${esc(m.from)} · ${esc(m.time)}</div>
+        </div>
+      `;
+    }).join('');
     box.scrollTop = box.scrollHeight;
   }
 
-  function appendMessage(from, text, mine) {
-    state.messages.push({ from, text, mine, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
-    localStorage.setItem('gr_messages', JSON.stringify(state.messages));
+  function appendMessage(from, text, mine, fileUrl = '', mimeType = '') {
+    state.messages.push({ from, text, mine, fileUrl, mimeType, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+    localStorage.setItem('gr_messages', JSON.stringify(state.messages.map(({ fileUrl: _u, ...rest }) => rest)));
     renderChat();
   }
 
@@ -2144,53 +2368,94 @@
   }
 
   async function pushToBackend(action, payload) {
-    const token = (localStorage.getItem('gr_gh_token') || '').trim();
-    const repo = (localStorage.getItem('gr_gh_repo') || 'suryasticsai/GullyRadar').trim();
-    const apiUrl = (localStorage.getItem('gr_api_url') || '').trim();
-
-    if (token) {
-      try {
-        const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/backend.yml/dispatches`, {
-          method: 'POST',
-          headers: {
-            'Accept': 'application/vnd.github+json',
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            ref: 'main',
-            inputs: { action, payload: JSON.stringify(payload) }
-          })
-        });
-        if (res.status === 204 || res.ok) {
-          logEvent(`GitHub YAML backend triggered (${action})`, 'success');
-          showToast('Saved to GitHub YAML Backend ✓');
-        } else {
-          logEvent(`GitHub workflow dispatch failed: HTTP ${res.status}`, 'warn');
-        }
-      } catch (e) {
-        logEvent(`GitHub backend error: ${e.message}`, 'warn');
-      }
-    }
-
-    if (apiUrl) {
-      try {
-        const gsActionMap = { post_lane: 'ride', post_hive: 'post', post_message: 'message' };
-        const gsAction = gsActionMap[action] || action;
-        await fetch(apiUrl, { method: 'POST', body: JSON.stringify({ action: gsAction, ...payload }) });
-        logEvent(`Apps Script synced (${gsAction})`, 'info');
-      } catch (e) {
-        logEvent(`Apps Script sync error: ${e.message}`, 'warn');
-      }
+    if (action === 'post_lane') {
+      activeConns.forEach(c => { if (c.open) c.send({ type: 'gr-sync-lane', lane: payload }); });
     }
   }
 
   /* =========================================================================
-     9. PROFILE & BOOT
+     9. AUTH (LOGIN / SIGNUP / INVITE) & BOOT
      ========================================================================= */
+  let authMode = 'login';
+  function openAuthModal(mode = 'login') {
+    setAuthMode(mode);
+    openModal('auth-modal');
+  }
+  function setAuthMode(mode) {
+    authMode = mode;
+    const isSignup = mode === 'signup';
+    document.getElementById('auth-modal-title').innerHTML = `<i class="bi bi-person-lock text-primary"></i> ${isSignup ? 'Create GullyRadar Account' : 'Sign In to GullyRadar'}`;
+    document.getElementById('auth-submit-btn').textContent = isSignup ? 'Create Account' : 'Sign In';
+    document.getElementById('auth-name').classList.toggle('hidden', !isSignup);
+    document.getElementById('auth-vehicle').classList.toggle('hidden', !isSignup);
+    document.getElementById('tab-auth-login').className = isSignup ? 'btn-outline' : 'btn-primary-grad';
+    document.getElementById('tab-auth-signup').className = isSignup ? 'btn-primary-grad' : 'btn-outline';
+  }
+  function submitAuth(e) {
+    e.preventDefault();
+    const handle = document.getElementById('auth-handle').value.trim().toLowerCase();
+    const pin = document.getElementById('auth-pin').value.trim();
+    const users = JSON.parse(localStorage.getItem('gr_users') || '{}');
+
+    if (authMode === 'signup') {
+      const name = document.getElementById('auth-name').value.trim() || handle;
+      const vehicle = document.getElementById('auth-vehicle').value.trim() || state.profile.vehicle;
+      users[handle] = { handle, name, vehicle, pin };
+      localStorage.setItem('gr_users', JSON.stringify(users));
+      state.authUser = { handle, name, vehicle };
+    } else {
+      const u = users[handle];
+      if (!u || u.pin !== pin) {
+        showToast('Invalid handle or PIN (use Sign Up if new)', 'var(--danger)');
+        return;
+      }
+      state.authUser = { handle: u.handle, name: u.name, vehicle: u.vehicle };
+    }
+
+    localStorage.setItem('gr_session', JSON.stringify(state.authUser));
+    state.profile.name = state.authUser.name;
+    state.profile.vehicle = state.authUser.vehicle;
+    localStorage.setItem('gr_profile', JSON.stringify(state.profile));
+    syncProfileUI();
+    closeModal('auth-modal');
+    showToast(`Welcome, ${state.profile.name} ✓`);
+  }
+  function handleSettingsAuth() {
+    if (state.authUser) {
+      state.authUser = null;
+      localStorage.removeItem('gr_session');
+      syncProfileUI();
+      showToast('Signed out');
+    } else {
+      openAuthModal('login');
+    }
+  }
+  async function shareInviteLink() {
+    const pid = peer && peer.id ? `?join=${encodeURIComponent(peer.id)}` : '';
+    const url = `${location.origin}${location.pathname}${pid}`;
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Join me on GullyRadar', text: 'Track live Hyderabad rides & chat P2P:', url }); return; } catch {}
+    }
+    navigator.clipboard?.writeText(url);
+    showToast('Invite link copied ✓');
+  }
+  function clearLocalData() {
+    localStorage.removeItem('gr_lanes');
+    localStorage.removeItem('gr_posts');
+    localStorage.removeItem('gr_messages');
+    state.lanes = [];
+    state.posts = [];
+    state.messages = [];
+    renderLanes();
+    renderHive();
+    renderChat();
+    renderMapMarkers();
+    showToast('Local data cleared ✓');
+  }
+
   function saveProfile() {
     state.profile.name = document.getElementById('set-name').value.trim() || 'Rider';
-    state.profile.vehicle = document.getElementById('set-vehicle').value.trim() || 'KA-05-GR-2026';
+    state.profile.vehicle = document.getElementById('set-vehicle').value.trim() || 'TS-09-GR-2026';
     state.profile.upi = document.getElementById('set-upi').value.trim();
     state.profile.sosPhone = document.getElementById('set-sos-phone').value.trim();
     localStorage.setItem('gr_profile', JSON.stringify(state.profile));
@@ -2199,6 +2464,10 @@
   }
 
   function syncProfileUI() {
+    const signedIn = !!state.authUser;
+    document.getElementById('btn-auth').classList.toggle('hidden', signedIn);
+    document.getElementById('header-user-chip').classList.toggle('hidden', !signedIn);
+    document.getElementById('btn-settings-auth').textContent = signedIn ? 'Sign Out' : 'Sign In / Sign Up';
     document.getElementById('header-username').textContent = state.profile.name;
     document.getElementById('header-avatar').textContent = state.profile.name.substring(0, 2).toUpperCase();
     document.getElementById('set-name').value = state.profile.name;
@@ -2206,11 +2475,7 @@
     document.getElementById('set-upi').value = state.profile.upi || '';
     document.getElementById('set-sos-phone').value = state.profile.sosPhone || '';
     document.getElementById('set-ghost').checked = state.ghost;
-    document.getElementById('set-api-url').value = localStorage.getItem('gr_api_url') || '';
-    document.getElementById('set-gh-repo').value = localStorage.getItem('gr_gh_repo') || 'suryasticsai/GullyRadar';
-    document.getElementById('set-gh-token').value = localStorage.getItem('gr_gh_token') || '';
-    updateBackendBadge();
-    document.getElementById('hive-greeting').textContent = `Hey ${state.profile.name}, welcome to GullyRadar 👋`;
+    document.getElementById('hive-greeting').textContent = `Hey ${state.profile.name}, welcome to Hyderabad GullyRadar 👋`;
   }
 
   function toggleGhostMode(val) {
@@ -2229,6 +2494,7 @@
   renderChat();
   initPeer();
   requestGPS(false);
+  toggleRtcBuses();
   syncYamlBackend(false);
   setInterval(() => syncYamlBackend(false), 30000);
 </script>
