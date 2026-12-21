@@ -499,6 +499,35 @@
       transition: all 0.2s;
     }
     .map-ctrl-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .map-ctrl-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .map-ctrl-btn.sos { background: rgba(239, 68, 68, 0.92); color: #fff; border-color: #ef4444; font-weight: 800; }
+
+    /* Active RTC Bus Pins (MetrePi style) */
+    .bus-pin { display: flex; flex-direction: column; align-items: center; gap: 1px; pointer-events: auto; }
+    .bus-pin-veh { display: inline-flex; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.35)); transition: transform 0.3s ease; }
+    .bus-pin-veh.moving { filter: drop-shadow(0 0 6px rgba(22, 163, 74, 0.65)); }
+    .bus-pin-no {
+      background: #0f172a;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.25);
+      white-space: nowrap;
+      line-height: 1.2;
+    }
+    .occ-chip {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .occ-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 
     .geo-fallback-banner {
       position: absolute;
@@ -890,18 +919,22 @@
 
         <div class="map-chips">
           <button class="map-chip active" onclick="setMapFilter('live', this)">⚡ Live now</button>
+          <button class="map-chip" id="chip-rtc" onclick="toggleRtcBuses(this)">🚌 Active RTC</button>
           <button class="map-chip" onclick="setMapFilter('all', this)">All lanes</button>
           <button class="map-chip" onclick="setMapFilter('seats', this)">Has seats</button>
-          <button class="map-chip" onclick="setMapFilter('mine', this)">My lanes</button>
+          <button class="map-chip" id="chip-nearby" onclick="toggleNearbyPois(this)">📍 Nearby</button>
         </div>
       </div>
 
       <!-- Right Map Controls -->
       <div class="map-controls-right">
         <button class="map-ctrl-btn" onclick="recenterMap()" title="Recenter on me"><i class="bi bi-crosshair"></i></button>
+        <button class="map-ctrl-btn" id="btn-rtc-buses" onclick="toggleRtcBuses()" title="Toggle Active RTC Buses (no sleeping buses)"><i class="bi bi-bus-front"></i></button>
+        <button class="map-ctrl-btn" id="btn-meter" onclick="toggleMeter()" title="Live Fare Meter (₹/km)"><i class="bi bi-speedometer2"></i></button>
         <button class="map-ctrl-btn" onclick="cycleMapTheme()" title="Switch Map Style (OSM / Dark / Satellite / Terrain)"><i class="bi bi-layers"></i></button>
         <button class="map-ctrl-btn" onclick="enableTapPinMode()" title="Tap map to set your location"><i class="bi bi-pin-map"></i></button>
-        <button class="map-ctrl-btn" onclick="map.invalidateSize()" title="Refresh map"><i class="bi bi-arrow-clockwise"></i></button>
+        <button class="map-ctrl-btn sos" onclick="openModal('sos-modal')" title="SOS Emergency"><i class="bi bi-shield-exclamation"></i></button>
+        <button class="map-ctrl-btn" onclick="refreshMapAll()" title="Refresh map & active buses"><i class="bi bi-arrow-clockwise"></i></button>
       </div>
 
       <!-- Coords Pill -->
@@ -928,6 +961,20 @@
           <div style="font-size:0.75rem;color:var(--muted);" id="track-meta">Calculating route...</div>
         </div>
         <button class="btn-outline" onclick="stopTracking()"><i class="bi bi-x-lg"></i> Stop</button>
+      </div>
+
+      <!-- Live Fare Meter HUD (MetrePi USP) -->
+      <div id="meter-hud" class="track-hud hidden" style="bottom:74px;">
+        <div>
+          <div style="font-weight:700;font-size:0.9rem;">⏱️ Live Meter: <span id="meter-fare">₹0.00</span></div>
+          <div style="font-size:0.74rem;color:var(--muted);" id="meter-meta">0.00 km · 00:00 · ₹<span id="meter-rate-label">12</span>/km</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button class="btn-outline" onclick="adjustMeterRate(-1)" title="Decrease ₹/km">−</button>
+          <button class="btn-outline" onclick="adjustMeterRate(1)" title="Increase ₹/km">+</button>
+          <button class="btn-primary-grad" id="meter-toggle-btn" onclick="startStopMeter()">Start</button>
+          <button class="btn-outline" onclick="payCurrentMeterUpi()" title="Pay via UPI"><i class="bi bi-qr-code"></i> UPI</button>
+        </div>
       </div>
     </section>
 
@@ -1047,6 +1094,14 @@
               <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Vehicle / Plate ID</label>
               <input type="text" id="set-vehicle" class="form-input" placeholder="e.g. KA-05-XY-1234" />
             </div>
+            <div>
+              <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">UPI ID (Optional, for zero-commission ride settlement)</label>
+              <input type="text" id="set-upi" class="form-input" placeholder="e.g. rider@upi" />
+            </div>
+            <div>
+              <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Emergency Contact (Optional, for SOS)</label>
+              <input type="tel" id="set-sos-phone" class="form-input" placeholder="e.g. +919876543210" />
+            </div>
             <button class="btn-primary-grad" style="width:fit-content;" onclick="saveProfile()">Save Profile</button>
           </div>
         </div>
@@ -1162,6 +1217,25 @@
   </div>
 </div>
 
+<!-- ===== SOS EMERGENCY MODAL (MetrePi Safety USP) ===== -->
+<div id="sos-modal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="card-header" style="background:rgba(239,68,68,0.1);">
+      <h4 style="color:var(--danger);"><i class="bi bi-shield-exclamation"></i> Emergency SOS</h4>
+      <button class="btn-icon" onclick="closeModal('sos-modal')"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="card-body" style="display:grid;gap:0.85rem;">
+      <p style="font-size:0.84rem;color:var(--muted);">Share your live GPS location immediately or call emergency services (112).</p>
+      <a href="tel:112" class="btn-primary-grad" style="background:var(--danger);justify-content:center;padding:0.8rem;text-decoration:none;">
+        <i class="bi bi-telephone-fill"></i> Call 112 Now
+      </a>
+      <button class="btn-outline" style="justify-content:center;padding:0.7rem;" onclick="triggerSosAlert()">
+        <i class="bi bi-share-fill"></i> Share Live Location + Alert Contact
+      </button>
+    </div>
+  </div>
+</div>
+
 <!-- ===== DEBUG CONSOLE DRAWER (Symplyve Style) ===== -->
 <div id="debug-console" class="debug-console">
   <div class="debug-header">
@@ -1216,6 +1290,19 @@
     navigator.clipboard?.writeText(txt).then(() => showToast('Logs copied to clipboard'));
   }
 
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function haversineM(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const toRad = d => d * Math.PI / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
   function showToast(msg, borderColor = 'var(--primary)') {
     const c = document.getElementById('toast-container');
     const t = document.createElement('div');
@@ -1230,13 +1317,17 @@
      2. STATE & STORAGE
      ========================================================================= */
   const state = {
-    profile: JSON.parse(localStorage.getItem('gr_profile') || '{"name":"Rider","vehicle":"KA-05-GR-2026"}'),
+    profile: JSON.parse(localStorage.getItem('gr_profile') || '{"name":"Rider","vehicle":"KA-05-GR-2026","upi":"","sosPhone":""}'),
     theme: localStorage.getItem('gr_theme') || 'light',
     mapTheme: localStorage.getItem('gr_map_theme') || 'bright',
     ghost: localStorage.getItem('gr_ghost') === 'true',
-    coords: { lat: 12.9352, lng: 77.6245, accuracy: 0, source: 'default' },
+    coords: { lat: 17.3850, lng: 78.4867, accuracy: 0, source: 'default' },
     filter: 'live',
     tapPinMode: false,
+    showRtcBuses: false,
+    showNearbyPois: false,
+    busOccVotes: JSON.parse(localStorage.getItem('gr_bus_occ') || '{}'),
+    meter: { open: false, running: false, rate: 12, km: 0, secs: 0, startAt: null, lastCoords: null, timer: null },
     lanes: JSON.parse(localStorage.getItem('gr_lanes') || 'null') || [
       { id: 'lane-1', driver: 'Ananya', vehicle: '🛵', plate: 'KA-05-XY-9876', route: 'Koramangala → Indiranagar', seats: 1, maxSeats: 2, fare: 25, time: 'Leaving in 5m', lat: 12.9352, lng: 77.6245, live: true, mine: false },
       { id: 'lane-2', driver: 'Rohit', vehicle: '🚗', plate: 'KA-01-AB-1234', route: 'HSR Layout → MG Road', seats: 3, maxSeats: 4, fare: 40, time: 'Leaving now', lat: 12.9121, lng: 77.6446, live: true, mine: false },
@@ -1364,22 +1455,177 @@
       if (!isValidLatLng(lat, lng)) return;
       const icon = L.divIcon({
         className: '',
-        html: `<div style="background:var(--surface);border:2px solid var(--primary);border-radius:12px;padding:3px 7px;font-size:15px;box-shadow:0 4px 10px rgba(0,0,0,0.2);white-space:nowrap;">${lane.vehicle} <span style="font-size:11px;font-weight:700;color:var(--text);">₹${lane.fare}</span></div>`,
+        html: `<div style="background:var(--surface);border:2px solid var(--primary);border-radius:12px;padding:3px 7px;font-size:15px;box-shadow:0 4px 10px rgba(0,0,0,0.2);white-space:nowrap;">${esc(lane.vehicle)} <span style="font-size:11px;font-weight:700;color:var(--text);">₹${Number(lane.fare || 0)}</span></div>`,
         iconSize: [70, 28],
         iconAnchor: [35, 14]
       });
       const m = L.marker([lat, lng], { icon }).addTo(map);
       m.bindPopup(`
         <div style="min-width:170px;font-family:Inter,sans-serif;">
-          <strong>${lane.vehicle} ${lane.driver}</strong><br/>
-          <span style="font-size:12px;color:#475569;">${lane.route}</span><br/>
+          <strong>${esc(lane.vehicle)} ${esc(lane.driver)}</strong><br/>
+          <span style="font-size:12px;color:#475569;">${esc(lane.route)}</span><br/>
           <div style="margin-top:6px;display:flex;gap:6px;">
-            <button onclick="trackLane('${lane.id}')" style="background:#2563eb;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer;">Track Route</button>
+            <button onclick="trackLane('${esc(lane.id)}')" style="background:#2563eb;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer;">Track Route</button>
           </div>
         </div>
       `);
       laneMarkers.push(m);
     });
+  }
+
+  /* =========================================================================
+     4B. ACTIVE RTC BUSES (MetrePi TGSRTC client — Active only, NO sleeping!)
+     ========================================================================= */
+  const TOP_BUS_SVG = `<svg width="20" height="36" viewBox="0 0 20 36" fill="none" aria-hidden="true">
+    <rect x="1" y="2" width="18" height="32" rx="5" fill="currentColor"/>
+    <rect x="2.5" y="3.5" width="15" height="29" rx="4" fill="#fff" fill-opacity=".22"/>
+    <rect x="4" y="5" width="12" height="5" rx="2" fill="#0b1220" fill-opacity=".62"/>
+    <path d="M10 6 L12.6 9.4 H7.4 Z" fill="#fff" fill-opacity=".92"/>
+    <rect x="4" y="13" width="12" height="2" rx="1" fill="#fff" fill-opacity=".45"/>
+    <rect x="4" y="17" width="12" height="2" rx="1" fill="#fff" fill-opacity=".35"/>
+    <rect x="4" y="21" width="12" height="2" rx="1" fill="#fff" fill-opacity=".3"/>
+  </svg>`;
+
+  const OCC_COLORS = { none: '#12b3c7', seats: '#16a34a', busy: '#f97316', full: '#ef4444' };
+  let rtcBusMarkers = [];
+  let rtcTimer = null;
+  let poiMarkers = [];
+
+  function toggleRtcBuses(btn) {
+    state.showRtcBuses = !state.showRtcBuses;
+    document.getElementById('chip-rtc')?.classList.toggle('active', state.showRtcBuses);
+    document.getElementById('btn-rtc-buses')?.classList.toggle('active', state.showRtcBuses);
+    if (state.showRtcBuses) {
+      fetchActiveRtcBuses();
+      if (rtcTimer) clearInterval(rtcTimer);
+      rtcTimer = setInterval(fetchActiveRtcBuses, 15000);
+      showToast('Active RTC buses ON (auto-refresh 15s)');
+    } else {
+      if (rtcTimer) { clearInterval(rtcTimer); rtcTimer = null; }
+      rtcBusMarkers.forEach(m => map.removeLayer(m));
+      rtcBusMarkers = [];
+      showToast('RTC buses hidden');
+    }
+  }
+
+  async function fetchActiveRtcBuses() {
+    if (!state.showRtcBuses || !map) return;
+    const c = map.getCenter();
+    const lat = isValidLatLng(c.lat, c.lng) ? c.lat : state.coords.lat;
+    const lon = isValidLatLng(c.lat, c.lng) ? c.lng : state.coords.lng;
+    try {
+      const url = `https://api.reclaim.city/transit/v1/buses?system=tgsrtc&lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}&radius_m=15000&limit=150`;
+      const res = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const raw = Array.isArray(data.buses) ? data.buses : [];
+      // Filter ONLY active buses (exclude sleeping/parked buses: stale > 5 min or stopped > 3 min)
+      const activeBuses = raw.filter(b => {
+        const la = Number(b.lat), lo = Number(b.lon);
+        if (!isValidLatLng(la, lo)) return false;
+        const fix = b.fix_age_s != null ? Number(b.fix_age_s) : 9999;
+        const spd = b.speed_kmh != null ? Number(b.speed_kmh) : 0;
+        return fix <= 300 && (spd > 1 || fix <= 120);
+      });
+
+      rtcBusMarkers.forEach(m => map.removeLayer(m));
+      rtcBusMarkers = [];
+
+      activeBuses.forEach(b => {
+        const reg = String(b.bus || 'BUS');
+        const route = String(b.route || 'RTC');
+        const occ = state.busOccVotes[reg] || 'none';
+        const color = OCC_COLORS[occ] || OCC_COLORS.none;
+        const deg = b.bearing != null ? Math.round(Number(b.bearing)) : 0;
+        const moving = Number(b.speed_kmh || 0) > 3;
+        const fixTxt = b.fix_age_s != null ? `${Math.round(b.fix_age_s)}s ago` : 'live';
+        const spdTxt = b.speed_kmh != null ? `${Math.round(b.speed_kmh)} km/h` : 'moving';
+
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="bus-pin">
+            <span class="bus-pin-veh${moving ? ' moving' : ''}" style="color:${color};transform:rotate(${deg}deg);">${TOP_BUS_SVG}</span>
+            <span class="bus-pin-no">${esc(route)}</span>
+          </div>`,
+          iconSize: [44, 48],
+          iconAnchor: [22, 24]
+        });
+
+        const m = L.marker([Number(b.lat), Number(b.lon)], { icon }).addTo(map);
+        m.bindPopup(`
+          <div style="min-width:190px;font-family:Inter,sans-serif;">
+            <strong>🚌 ${esc(route)} · ${esc(reg)}</strong><br/>
+            <span style="font-size:12px;color:#475569;">${esc(spdTxt)} · GPS ${esc(fixTxt)}</span>
+            <div style="display:flex;gap:4px;margin-top:8px;flex-wrap:wrap;">
+              <button class="occ-chip ${occ === 'seats' ? 'active' : ''}" onclick="voteBusOcc('${esc(reg)}','seats')">Seats</button>
+              <button class="occ-chip ${occ === 'busy' ? 'active' : ''}" onclick="voteBusOcc('${esc(reg)}','busy')">Busy</button>
+              <button class="occ-chip ${occ === 'full' ? 'active' : ''}" onclick="voteBusOcc('${esc(reg)}','full')">Full</button>
+            </div>
+            <button onclick="trackCoords(${Number(b.lat)},${Number(b.lon)},'RTC ${esc(route)} (${esc(reg)})')" style="margin-top:8px;width:100%;background:#2563eb;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;cursor:pointer;">Track Bus</button>
+          </div>
+        `);
+        rtcBusMarkers.push(m);
+      });
+
+      document.getElementById('coords-pill').textContent = `${state.coords.lat.toFixed(5)}, ${state.coords.lng.toFixed(5)} · ${activeBuses.length} active RTC`;
+      logEvent(`RTC buses synced: ${activeBuses.length} active (${raw.length - activeBuses.length} sleeping hidden)`, 'success');
+    } catch (e) {
+      logEvent(`RTC bus fetch error: ${e.message}`, 'warn');
+    }
+  }
+
+  function voteBusOcc(reg, occ) {
+    state.busOccVotes[reg] = occ;
+    localStorage.setItem('gr_bus_occ', JSON.stringify(state.busOccVotes));
+    showToast(`Marked ${reg}: ${occ}`);
+    fetchActiveRtcBuses();
+  }
+
+  /* =========================================================================
+     4C. NEARBY GULLY ESSENTIALS (OSM Overpass API — Zero Key)
+     ========================================================================= */
+  async function toggleNearbyPois() {
+    state.showNearbyPois = !state.showNearbyPois;
+    document.getElementById('chip-nearby')?.classList.toggle('active', state.showNearbyPois);
+    if (!state.showNearbyPois) {
+      poiMarkers.forEach(m => map.removeLayer(m));
+      poiMarkers = [];
+      return;
+    }
+    const c = map.getCenter();
+    showToast('Scanning nearby stands, fuel, ATMs & pharmacies...');
+    try {
+      const q = `[out:json][timeout:10];(node["amenity"~"fuel|atm|pharmacy|bus_station|taxi"](around:1500,${c.lat},${c.lng}););out body 25;`;
+      const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: q });
+      const data = await res.json();
+      poiMarkers.forEach(m => map.removeLayer(m));
+      poiMarkers = [];
+      const emojiMap = { fuel: '⛽', atm: '🏧', pharmacy: '💊', bus_station: '🚏', taxi: '🛺' };
+      (data.elements || []).forEach(el => {
+        if (!isValidLatLng(el.lat, el.lon)) return;
+        const am = el.tags?.amenity || 'place';
+        const em = emojiMap[am] || '📍';
+        const name = el.tags?.name || am.replace('_', ' ');
+        const icon = L.divIcon({
+          className: '',
+          html: `<div style="background:var(--surface);border:1.5px solid var(--accent);border-radius:99px;padding:2px 6px;font-size:13px;box-shadow:0 2px 6px rgba(0,0,0,0.2);">${em}</div>`,
+          iconSize: [28, 24],
+          iconAnchor: [14, 12]
+        });
+        const m = L.marker([el.lat, el.lon], { icon }).addTo(map);
+        m.bindPopup(`<strong>${em} ${esc(name)}</strong><br/><span style="font-size:11px;color:#64748b;">${esc(am)}</span>`);
+        poiMarkers.push(m);
+      });
+      logEvent(`Nearby OSM POIs loaded: ${poiMarkers.length}`, 'success');
+    } catch (e) {
+      logEvent(`Nearby POI scan failed: ${e.message}`, 'warn');
+    }
+  }
+
+  function refreshMapAll() {
+    map.invalidateSize();
+    if (state.showRtcBuses) fetchActiveRtcBuses();
+    showToast('Map refreshed ✓');
   }
 
   /* =========================================================================
@@ -1429,6 +1675,17 @@
     acc = Number.isFinite(Number(acc)) ? Number(acc) : 0;
     if (!isValidLatLng(lat, lng)) return;
 
+    if (state.meter.running && state.meter.lastCoords && source === 'gps') {
+      const dm = haversineM(state.meter.lastCoords.lat, state.meter.lastCoords.lng, lat, lng);
+      if (dm > 3 && dm < 500) {
+        state.meter.km += dm / 1000;
+        state.meter.lastCoords = { lat, lng };
+        renderMeterHud();
+      }
+    } else if (state.meter.running && !state.meter.lastCoords) {
+      state.meter.lastCoords = { lat, lng };
+    }
+
     state.coords = { lat, lng, accuracy: acc, source };
     if (source === 'gps') setGpsBadge(`GPS ±${Math.round(acc)}m`, 'active');
     else if (source === 'manual') setGpsBadge('Pinned', 'active');
@@ -1453,13 +1710,18 @@
   async function trackLane(laneId) {
     const lane = state.lanes.find(l => l.id === laneId);
     if (!lane) return;
+    return trackCoords(Number(lane.lat), Number(lane.lng), `${lane.vehicle} ${lane.driver} · ${lane.route}`, `${lane.seats} seats`);
+  }
+
+  async function trackCoords(lat, lng, title, extra = '') {
+    if (!isValidLatLng(lat, lng)) return;
     switchTab('map');
     document.getElementById('track-hud').classList.remove('hidden');
-    document.getElementById('track-title').textContent = `${lane.vehicle} ${lane.driver} · ${lane.route}`;
+    document.getElementById('track-title').textContent = title;
     document.getElementById('track-meta').textContent = 'Fetching OSRM driving route...';
 
     try {
-      const url = `https://router.project-osrm.org/route/v1/driving/${state.coords.lng},${state.coords.lat};${lane.lng},${lane.lat}?overview=full&geometries=geojson`;
+      const url = `https://router.project-osrm.org/route/v1/driving/${state.coords.lng},${state.coords.lat};${lng},${lat}?overview=full&geometries=geojson`;
       const res = await fetch(url);
       const data = await res.json();
       if (data.routes && data.routes[0]) {
@@ -1474,13 +1736,86 @@
         }
         const km = (route.distance / 1000).toFixed(1);
         const mins = Math.max(1, Math.round(route.duration / 60));
-        document.getElementById('track-meta').textContent = `${km} km · ~${mins} min away · ${lane.seats} seats`;
+        document.getElementById('track-meta').textContent = `${km} km · ~${mins} min away${extra ? ' · ' + extra : ''}`;
         logEvent(`OSRM route drawn: ${km} km, ${mins} min`, 'success');
       }
     } catch (e) {
       document.getElementById('track-meta').textContent = 'Route preview unavailable offline';
       logEvent(`OSRM route failed: ${e.message}`, 'warn');
     }
+  }
+
+  /* =========================================================================
+     6B. LIVE FARE METER, UPI PAY & SOS (MetrePi USP)
+     ========================================================================= */
+  function toggleMeter() {
+    state.meter.open = !state.meter.open;
+    document.getElementById('btn-meter')?.classList.toggle('active', state.meter.open);
+    document.getElementById('meter-hud').classList.toggle('hidden', !state.meter.open);
+    renderMeterHud();
+  }
+
+  function adjustMeterRate(delta) {
+    state.meter.rate = Math.max(5, Math.min(50, state.meter.rate + delta));
+    renderMeterHud();
+  }
+
+  function startStopMeter() {
+    if (!state.meter.running) {
+      state.meter.running = true;
+      state.meter.km = 0;
+      state.meter.secs = 0;
+      state.meter.startAt = Date.now();
+      state.meter.lastCoords = { lat: state.coords.lat, lng: state.coords.lng };
+      document.getElementById('meter-toggle-btn').textContent = 'Stop';
+      state.meter.timer = setInterval(() => {
+        state.meter.secs = Math.floor((Date.now() - state.meter.startAt) / 1000);
+        renderMeterHud();
+      }, 1000);
+      showToast('Live fare meter started');
+    } else {
+      state.meter.running = false;
+      clearInterval(state.meter.timer);
+      document.getElementById('meter-toggle-btn').textContent = 'Start';
+      showToast(`Trip stopped: ₹${(state.meter.km * state.meter.rate).toFixed(2)}`);
+    }
+    renderMeterHud();
+  }
+
+  function renderMeterHud() {
+    const fare = (state.meter.km * state.meter.rate).toFixed(2);
+    const mm = String(Math.floor(state.meter.secs / 60)).padStart(2, '0');
+    const ss = String(state.meter.secs % 60).padStart(2, '0');
+    document.getElementById('meter-fare').textContent = `₹${fare}`;
+    document.getElementById('meter-meta').innerHTML = `${state.meter.km.toFixed(2)} km · ${mm}:${ss} · ₹<span id="meter-rate-label">${state.meter.rate}</span>/km`;
+  }
+
+  function payCurrentMeterUpi() {
+    const amt = Math.max(10, Number((state.meter.km * state.meter.rate).toFixed(2)));
+    const vpa = (state.profile.upi || '').trim();
+    if (!vpa) {
+      showToast('Add a UPI ID in Settings first', 'var(--warning)');
+      switchTab('settings');
+      return;
+    }
+    const params = new URLSearchParams({ pa: vpa, pn: state.profile.name || 'GullyRadar', am: amt.toFixed(2), cu: 'INR', tn: 'GullyRadar Ride' });
+    window.location.href = `upi://pay?${params.toString()}`;
+  }
+
+  async function triggerSosAlert() {
+    try { navigator.vibrate?.([80, 40, 80]); } catch {}
+    const link = `https://maps.google.com/?q=${state.coords.lat.toFixed(5)},${state.coords.lng.toFixed(5)}`;
+    const msg = `GullyRadar SOS — I need help. My live location: ${link}`;
+    if (state.profile.sosPhone) {
+      window.location.href = `sms:${encodeURIComponent(state.profile.sosPhone)}?body=${encodeURIComponent(msg)}`;
+    }
+    if (navigator.share) {
+      try { await navigator.share({ title: 'GullyRadar SOS', text: msg, url: link }); } catch {}
+    } else {
+      navigator.clipboard?.writeText(msg);
+      showToast('SOS location copied to clipboard!', 'var(--danger)');
+    }
+    logEvent(`SOS triggered at ${state.coords.lat.toFixed(5)}, ${state.coords.lng.toFixed(5)}`, 'error');
   }
 
   function stopTracking() {
@@ -1502,7 +1837,7 @@
         const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}`);
         const items = await res.json();
         const box = document.getElementById('map-search-results');
-        box.innerHTML = items.map(it => `<div class="search-result-item" onclick="selectSearchPlace(${it.lat},${it.lon},'${it.display_name.replace(/'/g,'')}')"><i class="bi bi-geo-alt text-primary"></i><span>${it.display_name}</span></div>`).join('');
+        box.innerHTML = items.map(it => `<div class="search-result-item" onclick="selectSearchPlace(${Number(it.lat)},${Number(it.lon)},'${esc(it.display_name).replace(/'/g, '')}')"><i class="bi bi-geo-alt text-primary"></i><span>${esc(it.display_name)}</span></div>`).join('');
         box.classList.toggle('hidden', items.length === 0);
       } catch (err) { logEvent(`Search error: ${err.message}`, 'warn'); }
     }, 350);
@@ -1537,23 +1872,23 @@
         <div class="lane-card">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <div style="display:flex;align-items:center;gap:10px;">
-              <div style="width:40px;height:40px;border-radius:12px;background:var(--primary-light);display:grid;place-items:center;font-size:1.3rem;">${l.vehicle}</div>
+              <div style="width:40px;height:40px;border-radius:12px;background:var(--primary-light);display:grid;place-items:center;font-size:1.3rem;">${esc(l.vehicle)}</div>
               <div>
-                <div style="font-weight:700;font-size:0.92rem;">${l.driver}</div>
-                <div style="font-size:0.72rem;color:var(--muted);">${l.plate || 'Community'} · ${l.time}</div>
+                <div style="font-weight:700;font-size:0.92rem;">${esc(l.driver)}</div>
+                <div style="font-size:0.72rem;color:var(--muted);">${esc(l.plate || 'Community')} · ${esc(l.time)}</div>
               </div>
             </div>
-            <span class="pill-badge emerald">${l.fare > 0 ? '₹' + l.fare : 'Free'}</span>
+            <span class="pill-badge emerald">${l.fare > 0 ? '₹' + Number(l.fare) : 'Free'}</span>
           </div>
-          <div style="font-weight:600;font-size:0.88rem;">${l.route}</div>
+          <div style="font-weight:600;font-size:0.88rem;">${esc(l.route)}</div>
           <div>
             <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--muted);margin-bottom:4px;">
-              <span>${l.seats} seats available</span><span>${pct}% full</span>
+              <span>${Number(l.seats)} seats available</span><span>${pct}% full</span>
             </div>
             <div class="occupancy-bar"><div class="occupancy-fill" style="width:${pct}%"></div></div>
           </div>
           <div style="display:flex;gap:8px;margin-top:4px;">
-            <button class="btn-primary-grad" style="flex:1;justify-content:center;" onclick="trackLane('${l.id}')"><i class="bi bi-cursor-fill"></i> Track</button>
+            <button class="btn-primary-grad" style="flex:1;justify-content:center;" onclick="trackLane('${esc(l.id)}')"><i class="bi bi-cursor-fill"></i> Track</button>
             <button class="btn-outline" onclick="switchTab('chat')"><i class="bi bi-chat-dots"></i> Chat</button>
           </div>
         </div>
@@ -1600,12 +1935,12 @@
       <div class="card">
         <div class="card-body">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <strong style="font-size:0.88rem;">${p.author} <span style="color:var(--muted);font-weight:400;font-size:0.75rem;">· ${p.time}</span></strong>
-            <span class="pill-badge">${p.tag}</span>
+            <strong style="font-size:0.88rem;">${esc(p.author)} <span style="color:var(--muted);font-weight:400;font-size:0.75rem;">· ${esc(p.time)}</span></strong>
+            <span class="pill-badge">${esc(p.tag)}</span>
           </div>
-          <h4 style="font-family:'Outfit',sans-serif;font-weight:700;margin-bottom:4px;">${p.title}</h4>
-          <p style="font-size:0.84rem;color:var(--muted);margin-bottom:10px;">${p.body}</p>
-          <button class="btn-outline" onclick="likePost('${p.id}')"><i class="bi bi-heart-fill" style="color:var(--danger);"></i> ${p.likes}</button>
+          <h4 style="font-family:'Outfit',sans-serif;font-weight:700;margin-bottom:4px;">${esc(p.title)}</h4>
+          <p style="font-size:0.84rem;color:var(--muted);margin-bottom:10px;">${esc(p.body)}</p>
+          <button class="btn-outline" onclick="likePost('${esc(p.id)}')"><i class="bi bi-heart-fill" style="color:var(--danger);"></i> ${Number(p.likes || 0)}</button>
         </div>
       </div>
     `).join('');
@@ -1701,9 +2036,18 @@
   }
 
   function joinGeohashMesh() {
+    if (!currentGeohash) currentGeohash = encodeGeohash(state.coords.lat, state.coords.lng, 6);
     document.getElementById('mesh-status-badge').textContent = `Room ${currentGeohash} Active`;
-    showToast(`Joined geohash mesh ${currentGeohash}`);
-    logEvent(`Joined geohash room gr-loc-${currentGeohash}`, 'info');
+    showToast(`Probing geohash mesh ${currentGeohash}...`);
+    logEvent(`Probing geohash room gr-loc-${currentGeohash}`, 'info');
+    if (peer && peer.open) {
+      for (let slot = 1; slot <= 3; slot++) {
+        const target = `gr-loc-${currentGeohash}-${slot}`;
+        if (target === peer.id || activeConns.some(c => c.peer === target)) continue;
+        const c = peer.connect(target);
+        c.on('open', () => attachPeerConn(c));
+      }
+    }
   }
 
   async function scanBluetooth() {
@@ -1724,8 +2068,8 @@
     const box = document.getElementById('chat-messages');
     box.innerHTML = state.messages.map(m => `
       <div class="msg-bubble ${m.mine ? 'mine' : ''}">
-        <div>${m.text}</div>
-        <div class="msg-meta">${m.from} · ${m.time}</div>
+        <div>${esc(m.text)}</div>
+        <div class="msg-meta">${esc(m.from)} · ${esc(m.time)}</div>
       </div>
     `).join('');
     box.scrollTop = box.scrollHeight;
@@ -1781,10 +2125,16 @@
         localStorage.setItem('gr_posts', JSON.stringify(state.posts));
         renderHive();
       }
-      if (Array.isArray(db.messages) && db.messages.length && state.messages.length <= 1) {
-        state.messages = db.messages.map(m => ({ ...m, mine: m.from === state.profile.name }));
-        localStorage.setItem('gr_messages', JSON.stringify(state.messages));
-        renderChat();
+      if (Array.isArray(db.messages) && db.messages.length) {
+        const seen = new Set(state.messages.map(m => `${m.from}|${m.text}|${m.time}`));
+        const incoming = db.messages
+          .filter(m => !seen.has(`${m.from}|${m.text}|${m.time}`))
+          .map(m => ({ ...m, mine: m.from === state.profile.name }));
+        if (incoming.length) {
+          state.messages = [...state.messages, ...incoming].slice(-100);
+          localStorage.setItem('gr_messages', JSON.stringify(state.messages));
+          renderChat();
+        }
       }
       logEvent(`YAML DB synced (${db.lanes?.length || 0} lanes, ${db.posts?.length || 0} posts)`, 'success');
       if (manual) showToast('Synced with data/db.yml ✓');
@@ -1825,8 +2175,10 @@
 
     if (apiUrl) {
       try {
-        await fetch(apiUrl, { method: 'POST', body: JSON.stringify({ action, ...payload }) });
-        logEvent(`Apps Script synced (${action})`, 'info');
+        const gsActionMap = { post_lane: 'ride', post_hive: 'post', post_message: 'message' };
+        const gsAction = gsActionMap[action] || action;
+        await fetch(apiUrl, { method: 'POST', body: JSON.stringify({ action: gsAction, ...payload }) });
+        logEvent(`Apps Script synced (${gsAction})`, 'info');
       } catch (e) {
         logEvent(`Apps Script sync error: ${e.message}`, 'warn');
       }
@@ -1839,6 +2191,8 @@
   function saveProfile() {
     state.profile.name = document.getElementById('set-name').value.trim() || 'Rider';
     state.profile.vehicle = document.getElementById('set-vehicle').value.trim() || 'KA-05-GR-2026';
+    state.profile.upi = document.getElementById('set-upi').value.trim();
+    state.profile.sosPhone = document.getElementById('set-sos-phone').value.trim();
     localStorage.setItem('gr_profile', JSON.stringify(state.profile));
     syncProfileUI();
     showToast('Profile saved ✓');
@@ -1849,6 +2203,8 @@
     document.getElementById('header-avatar').textContent = state.profile.name.substring(0, 2).toUpperCase();
     document.getElementById('set-name').value = state.profile.name;
     document.getElementById('set-vehicle').value = state.profile.vehicle;
+    document.getElementById('set-upi').value = state.profile.upi || '';
+    document.getElementById('set-sos-phone').value = state.profile.sosPhone || '';
     document.getElementById('set-ghost').checked = state.ghost;
     document.getElementById('set-api-url').value = localStorage.getItem('gr_api_url') || '';
     document.getElementById('set-gh-repo').value = localStorage.getItem('gr_gh_repo') || 'suryasticsai/GullyRadar';
