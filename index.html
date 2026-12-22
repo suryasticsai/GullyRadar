@@ -529,6 +529,37 @@
     }
     .occ-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 
+    /* Snapchat-style Public Photo Pins on Map */
+    .snap-pin { display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
+    .snap-pin-ring {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      padding: 2.5px;
+      background: linear-gradient(135deg, #f59e0b, #ec4899, #2563eb);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    }
+    .snap-pin-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 11px;
+      border: 2px solid var(--surface);
+      display: block;
+    }
+    .snap-pin-cap {
+      background: rgba(15, 23, 42, 0.88);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      max-width: 96px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     .geo-fallback-banner {
       position: absolute;
       bottom: 72px;
@@ -928,6 +959,7 @@
         <div class="map-chips">
           <button class="map-chip active" onclick="setMapFilter('live', this)">⚡ Live now</button>
           <button class="map-chip" id="chip-rtc" onclick="toggleRtcBuses(this)">🚌 Active RTC</button>
+          <button class="map-chip active" id="chip-snaps" onclick="toggleSnaps(this)">📸 Snaps</button>
           <button class="map-chip" onclick="setMapFilter('all', this)">All lanes</button>
           <button class="map-chip" onclick="setMapFilter('seats', this)">Has seats</button>
           <button class="map-chip" id="chip-nearby" onclick="toggleNearbyPois(this)">📍 Nearby</button>
@@ -937,6 +969,7 @@
       <!-- Right Map Controls -->
       <div class="map-controls-right">
         <button class="map-ctrl-btn" onclick="recenterMap()" title="Recenter on me"><i class="bi bi-crosshair"></i></button>
+        <button class="map-ctrl-btn" onclick="openModal('snap-modal')" title="Drop Public Photo Snap on Map" style="background:linear-gradient(135deg,#ec4899,#f59e0b);color:#fff;border:none;"><i class="bi bi-camera-fill"></i></button>
         <button class="map-ctrl-btn" id="btn-rtc-buses" onclick="toggleRtcBuses()" title="Toggle Active RTC Buses (no sleeping buses)"><i class="bi bi-bus-front"></i></button>
         <button class="map-ctrl-btn" id="btn-meter" onclick="toggleMeter()" title="Live Fare Meter (₹/km)"><i class="bi bi-speedometer2"></i></button>
         <button class="map-ctrl-btn" onclick="cycleMapTheme()" title="Switch Map Style (OSM / Dark / Satellite / Terrain)"><i class="bi bi-layers"></i></button>
@@ -1291,6 +1324,52 @@
   </div>
 </div>
 
+<!-- ===== SNAP MAP PHOTO DROP MODAL ===== -->
+<div id="snap-modal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="card-header">
+      <h4><i class="bi bi-camera-fill" style="color:#ec4899;"></i> Drop Public Snap on Map</h4>
+      <button class="btn-icon" onclick="closeModal('snap-modal')"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <form class="card-body" style="display:grid;gap:0.75rem;" onsubmit="submitMapSnap(event)">
+      <p style="font-size:0.78rem;color:var(--muted);">Pins your photo publicly at your live GPS location (like Snap Map) for nearby riders in Hyderabad.</p>
+      <input type="file" id="snap-file-input" accept="image/*" capture="environment" class="form-input" required />
+      <select id="snap-category" class="form-input">
+        <option value="Traffic">🚦 Traffic</option>
+        <option value="Pothole">🕳️ Pothole / Road</option>
+        <option value="Event">🎉 Event / Meetup</option>
+        <option value="Incident">⚠️ Incident</option>
+        <option value="Market">🛒 Market / Food</option>
+        <option value="Footage">🎥 Live Footage</option>
+      </select>
+      <input type="text" id="snap-caption" class="form-input" placeholder="Short caption (e.g. Clear road at Madhapur)" maxlength="80" required />
+      <input type="url" id="snap-w2g" class="form-input" placeholder="Optional Watch2Gether / Live stream URL" />
+      <button type="submit" id="snap-submit-btn" class="btn-primary-grad" style="justify-content:center;padding:0.7rem;">Pin Photo on Map</button>
+    </form>
+  </div>
+</div>
+
+<!-- ===== SNAP STORY VIEWER MODAL ===== -->
+<div id="snap-viewer-modal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:420px;">
+    <div class="card-header">
+      <div>
+        <h4 id="snap-view-title">Snap</h4>
+        <div id="snap-view-meta" style="font-size:0.72rem;color:var(--muted);"></div>
+      </div>
+      <button class="btn-icon" onclick="closeModal('snap-viewer-modal')"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="card-body" style="display:grid;gap:0.75rem;">
+      <img id="snap-view-img" src="" alt="Map Snap" style="width:100%;max-height:320px;object-fit:cover;border-radius:14px;border:1px solid var(--border);" />
+      <p id="snap-view-caption" style="font-size:0.88rem;font-weight:600;"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="snap-nav-btn" class="btn-primary-grad" style="flex:1;justify-content:center;"><i class="bi bi-cursor-fill"></i> Navigate</button>
+        <a id="snap-w2g-btn" href="#" target="_blank" class="btn-outline hidden" style="text-decoration:none;"><i class="bi bi-play-circle"></i> Watch Together</a>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ===== DEBUG CONSOLE DRAWER (Symplyve Style) ===== -->
 <div id="debug-console" class="debug-console">
   <div class="debug-header">
@@ -1382,8 +1461,10 @@
     tapPinMode: false,
     showRtcBuses: false,
     showNearbyPois: false,
+    showSnaps: true,
     busOccVotes: JSON.parse(localStorage.getItem('gr_bus_occ') || '{}'),
     meter: { open: false, running: false, rate: 12, km: 0, secs: 0, startAt: null, lastCoords: null, timer: null },
+    snaps: JSON.parse(localStorage.getItem('gr_snaps') || '[]'),
     lanes: JSON.parse(localStorage.getItem('gr_lanes') || '[]'),
     posts: JSON.parse(localStorage.getItem('gr_posts') || '[]'),
     messages: JSON.parse(localStorage.getItem('gr_messages') || '[]')
@@ -1437,6 +1518,7 @@
     });
 
     renderMapMarkers();
+    renderSnapMarkers();
     logEvent('Leaflet map initialized with OpenStreetMap (no API key needed)', 'success');
   }
 
@@ -1672,7 +1754,147 @@
   function refreshMapAll() {
     map.invalidateSize();
     if (state.showRtcBuses) fetchActiveRtcBuses();
+    renderSnapMarkers();
     showToast('Map refreshed ✓');
+  }
+
+  /* =========================================================================
+     4D. SNAP MAP PUBLIC PHOTO PINS & MARAUDER PEER FOOTPRINTS
+     ========================================================================= */
+  let snapMarkers = [];
+  const peerMarkers = new Map();
+
+  function toggleSnaps() {
+    state.showSnaps = !state.showSnaps;
+    document.getElementById('chip-snaps')?.classList.toggle('active', state.showSnaps);
+    renderSnapMarkers();
+  }
+
+  function compressSnapImage(file, maxDim = 480, quality = 0.72) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read image'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid image'));
+        img.onload = () => {
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const w = Math.round(img.width * scale);
+          const h = Math.round(img.height * scale);
+          const cv = document.createElement('canvas');
+          cv.width = w;
+          cv.height = h;
+          cv.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(cv.toDataURL('image/jpeg', quality));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function submitMapSnap(e) {
+    e.preventDefault();
+    const file = document.getElementById('snap-file-input').files?.[0];
+    if (!file) return;
+    const btn = document.getElementById('snap-submit-btn');
+    btn.disabled = true;
+    btn.textContent = 'Pinning...';
+    try {
+      const dataUrl = await compressSnapImage(file);
+      const snap = {
+        id: 'snap-' + Date.now(),
+        author: state.profile.name,
+        category: document.getElementById('snap-category').value,
+        caption: document.getElementById('snap-caption').value.trim(),
+        w2gUrl: document.getElementById('snap-w2g').value.trim(),
+        img: dataUrl,
+        lat: state.coords.lat,
+        lng: state.coords.lng,
+        ts: Date.now(),
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+      state.snaps.unshift(snap);
+      state.snaps = state.snaps.slice(0, 30);
+      localStorage.setItem('gr_snaps', JSON.stringify(state.snaps));
+      state.showSnaps = true;
+      document.getElementById('chip-snaps')?.classList.add('active');
+      renderSnapMarkers();
+      activeConns.forEach(c => { if (c.open) c.send({ type: 'gr-sync-snap', snap }); });
+      closeModal('snap-modal');
+      e.target.reset();
+      showToast('Snap pinned on map 📸');
+      logEvent(`Pinned map snap (${snap.category}) at ${snap.lat.toFixed(4)}, ${snap.lng.toFixed(4)}`, 'success');
+    } catch (err) {
+      showToast(err.message, 'var(--danger)');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Pin Photo on Map';
+    }
+  }
+
+  function renderSnapMarkers() {
+    if (!map) return;
+    snapMarkers.forEach(m => map.removeLayer(m));
+    snapMarkers = [];
+    if (!state.showSnaps) return;
+
+    state.snaps.forEach(s => {
+      const lat = Number(s.lat), lng = Number(s.lng);
+      if (!isValidLatLng(lat, lng)) return;
+      const icon = L.divIcon({
+        className: '',
+        html: `<div class="snap-pin">
+          <div class="snap-pin-ring"><img class="snap-pin-img" src="${esc(s.img)}" alt="Snap" /></div>
+          <span class="snap-pin-cap">${esc(s.category)}</span>
+        </div>`,
+        iconSize: [52, 62],
+        iconAnchor: [26, 31]
+      });
+      const m = L.marker([lat, lng], { icon, zIndexOffset: 600 }).addTo(map);
+      m.on('click', () => openSnapViewer(s.id));
+      snapMarkers.push(m);
+    });
+  }
+
+  function openSnapViewer(snapId) {
+    const s = state.snaps.find(x => x.id === snapId);
+    if (!s) return;
+    document.getElementById('snap-view-title').textContent = `${s.category} · ${s.author}`;
+    const dist = Math.round(haversineM(state.coords.lat, state.coords.lng, Number(s.lat), Number(s.lng)));
+    document.getElementById('snap-view-meta').textContent = `${s.time} · ${dist < 1000 ? dist + 'm' : (dist / 1000).toFixed(1) + ' km'} away`;
+    document.getElementById('snap-view-img').src = s.img;
+    document.getElementById('snap-view-caption').textContent = s.caption;
+    document.getElementById('snap-nav-btn').onclick = () => {
+      closeModal('snap-viewer-modal');
+      trackCoords(Number(s.lat), Number(s.lng), `${s.category}: ${s.caption}`);
+    };
+    const w2gBtn = document.getElementById('snap-w2g-btn');
+    if (s.w2gUrl) {
+      w2gBtn.href = s.w2gUrl;
+      w2gBtn.classList.remove('hidden');
+    } else {
+      w2gBtn.classList.add('hidden');
+    }
+    openModal('snap-viewer-modal');
+  }
+
+  function updatePeerFootprint(peerId, name, lat, lng) {
+    if (!map || !isValidLatLng(Number(lat), Number(lng))) return;
+    const la = Number(lat), lo = Number(lng);
+    let m = peerMarkers.get(peerId);
+    if (!m) {
+      const icon = L.divIcon({
+        className: '',
+        html: `<div style="background:#0f172a;color:#fff;border:2px solid #06b6d4;border-radius:99px;padding:2px 7px;font-size:11px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,0.3);white-space:nowrap;">👣 ${esc(name || 'Peer')}</div>`,
+        iconSize: [70, 22],
+        iconAnchor: [35, 11]
+      });
+      m = L.marker([la, lo], { icon, zIndexOffset: 800 }).addTo(map);
+      peerMarkers.set(peerId, m);
+    } else {
+      m.setLatLng([la, lo]);
+    }
   }
 
   /* =========================================================================
@@ -1748,6 +1970,12 @@
     } else {
       userMarker.setLatLng([lat, lng]);
       userCircle.setLatLng([lat, lng]).setRadius(acc || 150);
+    }
+
+    if (!state.ghost && source === 'gps') {
+      activeConns.forEach(c => {
+        if (c.open) c.send({ type: 'LOCATION', from: state.profile.name, lat, lng, ts: Date.now() });
+      });
     }
   }
 
@@ -2098,6 +2326,20 @@
     document.getElementById('stat-peers-count').textContent = activeConns.length;
     conn.on('data', (data) => {
       if (handleIncomingFilePacket(data, conn.peer)) return;
+      if (data && data.type === 'gr-sync-snap' && data.snap) {
+        if (!state.snaps.some(s => s.id === data.snap.id)) {
+          state.snaps.unshift(data.snap);
+          state.snaps = state.snaps.slice(0, 30);
+          localStorage.setItem('gr_snaps', JSON.stringify(state.snaps));
+          renderSnapMarkers();
+          showToast(`New map snap from ${data.snap.author} 📸`);
+        }
+        return;
+      }
+      if (data && data.type === 'LOCATION') {
+        updatePeerFootprint(conn.peer, data.from, data.lat, data.lng);
+        return;
+      }
       if (data && data.type === 'gr-sync-lane' && data.lane) {
         if (!state.lanes.some(l => l.id === data.lane.id)) {
           state.lanes.unshift({ ...data.lane, mine: false });
@@ -2443,13 +2685,16 @@
     localStorage.removeItem('gr_lanes');
     localStorage.removeItem('gr_posts');
     localStorage.removeItem('gr_messages');
+    localStorage.removeItem('gr_snaps');
     state.lanes = [];
     state.posts = [];
     state.messages = [];
+    state.snaps = [];
     renderLanes();
     renderHive();
     renderChat();
     renderMapMarkers();
+    renderSnapMarkers();
     showToast('Local data cleared ✓');
   }
 

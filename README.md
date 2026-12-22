@@ -1,41 +1,22 @@
-# GullyRadar
+# GullyRadar 🗺️
 
-A community‑powered live map built with **Vue 3**, **Vite**, **Leaflet**, **WebRTC** (PeerJS) and a **Google Apps Script** backend.
+**A live, community-powered map that reveals the pulse of your neighbourhood — and the people in it.**
 
-This repository is prepared for deployment to **GitHub Pages** (`https://Suryasticsai.github.io/gullyradar/`).
+> Inspired by the Marauder's Map: every street, every corner, every rider, and every live snap — visible in real time on GitHub Pages.
 
-## Quick start (local development)
-```bash
-# Clone the repo (once you push it to GitHub)
-git clone https://github.com/Suryasticsai/gullyradar.git
-cd gullyradar
+## ✨ Core Features
 
-# Install dependencies (pnpm is the default package manager)
-pnpm install
+- **🗺️ Live Community Map (Hyderabad):** Free OpenStreetMap, Dark, Satellite, and Terrain layers with Nominatim place search, OSRM live route tracking, and graceful GPS fallback.
+- **🚌 Active-Only RTC Buses (`MetrePi` TGSRTC):** Real-time bearing-rotated bus pins in Hyderabad (`fix_age_s <= 300`, sleeping/parked buses filtered out) with crowd-sourced `Seats / Busy / Full` occupancy voting.
+- **📸 Snap Map Public Photo Pins:** Capture or upload compressed photos pinned to your live GPS location (Traffic, Pothole, Event, Incident, Market, Live Footage / Watch2Gether) — shown as glowing photo thumbnails on the map and synced over PeerJS.
+- **👣 Marauder's Map Live Peer Footprints & Ghost Mode:** Share your live `LOCATION` footprint with connected peers over WebRTC, or toggle **Ghost Mode** in Settings to stay invisible while watching.
+- **⏱️ Live Fare Meter & Direct UPI Pay:** Real-time `km`, elapsed timer, adjustable `₹/km` rate, and zero-commission `upi://pay` deep link.
+- **💬 Peer Chat, WebRTC Voice Calls & 16 KB Chunked File Sharing (`Sandesai`):** Direct PeerJS chat, incoming/outgoing voice calls (`peer.call`), voice-to-text (`SpeechRecognition`), shareable `?join=` invite links, and **RAGina AI** Hyderabad commute assistant.
+- **🆘 One-Tap Emergency SOS:** Instant `112` dialer + live GPS coordinates share/SMS alert.
+- **📍 Nearby Gully Essentials:** OpenStreetMap Overpass scan for nearby Fuel, ATMs, Pharmacies, Bus Stations, and Auto/Taxi stands.
 
-# Run dev server (HTTPS required for geolocation; localhost works automatically)
-pnpm run dev
-```
+## 🏗️ Architecture
 
-Open `http://localhost:5173` (or the URL shown in the console).
-
-## Deploy to GitHub Pages
-1. Ensure the `base` option in `vite.config.js` matches the repository name (`/gullyradar/`).
-2. Commit and push all files to the `main` (or `master`) branch.
-3. GitHub Actions will build the project and publish the `dist/` folder.
-4. In the repository Settings → Pages, set **Source** to `GitHub Actions` (or `gh‑pages` branch if you prefer manual). The site will be available at:
-   `https://Suryasticsai.github.io/gullyradar/`.
-
-## Important files
-- `vite.config.js` – sets the correct `base` path for GitHub Pages.
-- `.github/workflows/deploy.yml` – GitHub Actions workflow that builds and deploys.
-- `.gitignore` – excludes `node_modules/`, `dist/`, and local environment files.
-
-## Next steps
-- Add the full source code (found in the original GullyRadar repo) under `src/`.
-- Configure the Apps Script backend URL in a `.env.production` file (or GitHub Secrets) as `VITE_API_URL`.
-- Set `VITE_API_KEY` (shared secret) and `VITE_PEER_HOST` if you change defaults.
-- Push the repository and let the CI workflow publish the site.
-
----
-*Scaffold generated on 2026‑11‑26.*
+- **Frontend:** Self-contained `index.html` deployed directly to GitHub Pages via `.github/workflows/deploy.yml`.
+- **Real-time P2P Layer:** PeerJS WebRTC (`LOCATION`, `gr-sync-snap`, `gr-sync-lane`, `sandesai-file-*`, voice calls).
+- **Optional Persistence:** `data/db.yml` + `.github/workflows/backend.yml` and `apps-script/Code.gs` (Google Apps Script + Sheets + `w2g.tv` Watch2Gether room creation).
