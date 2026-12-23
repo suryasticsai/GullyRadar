@@ -925,6 +925,73 @@
     .data-table th { background: var(--surface-alt); font-weight: 700; }
     .data-table tr:nth-child(even) td { background: var(--surface-alt); }
 
+    /* ================= AVATAR MENU, SPLASH & AI SCREEN ================= */
+    .user-chip-wrap { position: relative; }
+    .gr-menu {
+      position: absolute; right: 0; top: calc(100% + 8px); min-width: 210px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      box-shadow: var(--shadow-lg); padding: 6px; z-index: 1300; display: grid; gap: 2px;
+    }
+    .gr-menu button {
+      display: flex; align-items: center; gap: 9px; padding: 9px 11px; border: none;
+      background: none; color: var(--text); font-size: 0.83rem; font-weight: 600;
+      text-align: left; border-radius: 9px; cursor: pointer; width: 100%;
+    }
+    .gr-menu button:hover { background: var(--surface-alt); }
+
+    #splash {
+      position: fixed; inset: 0; z-index: 5000; display: grid; place-items: center;
+      background: var(--bg); transition: opacity 0.35s ease;
+    }
+    #splash .splash-inner { display: grid; justify-items: center; }
+    #splash img { width: 96px; height: 96px; border-radius: 24px; box-shadow: 0 16px 50px rgba(37, 99, 235, 0.35); animation: splashPop 0.6s ease; }
+    #splash .splash-name { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 1.4rem; margin-top: 14px; letter-spacing: -0.5px; }
+    #splash .splash-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    @keyframes splashPop { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    .view-section.active { animation: viewIn 0.22s ease; }
+    @keyframes viewIn { from { opacity: 0.4; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+    #view-ai.view-section { padding: 0; }
+    .ai-shell { display: flex; flex-direction: column; height: 100%; max-width: 900px; margin: 0 auto; padding: 1rem 1rem 0; }
+    .ai-hero { display: flex; align-items: center; gap: 12px; padding: 0.25rem 0 0.75rem; }
+    .ai-hero img { width: 48px; height: 48px; border-radius: 14px; box-shadow: var(--shadow); }
+    .ai-hero h2 { font-family: 'Outfit', sans-serif; font-size: 1.15rem; font-weight: 700; }
+    .ai-hero p { font-size: 0.78rem; color: var(--muted); }
+    .ai-thread { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-bottom: 1rem; }
+    .ai-msg { max-width: 100%; animation: viewIn 0.2s ease; }
+    .ai-msg-user { align-self: flex-end; max-width: 85%; }
+    .ai-user-bubble {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff;
+      padding: 10px 14px; border-radius: 16px 16px 4px 16px; font-size: 0.86rem; box-shadow: var(--shadow);
+    }
+    .ai-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; }
+    .ai-card-head {
+      display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border);
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.08), rgba(6, 182, 212, 0.08));
+      font-weight: 700; font-size: 0.82rem;
+    }
+    .ai-card-head img { width: 24px; height: 24px; border-radius: 7px; }
+    .ai-badge {
+      margin-left: auto; font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.06em;
+      background: var(--primary-light); color: var(--primary); border-radius: 999px; padding: 2px 8px;
+    }
+    .ai-card-body { padding: 12px 14px; font-size: 0.85rem; line-height: 1.55; max-height: 54vh; overflow-y: auto; }
+    .ai-card-actions { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 12px; border-top: 1px solid var(--border); }
+    .ai-input-bar {
+      position: sticky; bottom: 0; display: flex; gap: 8px;
+      padding: 0.75rem 0 calc(0.75rem + env(safe-area-inset-bottom)); background: var(--bg);
+    }
+    .ai-input-bar input { flex: 1; }
+    .ai-thinking { display: flex; align-items: center; gap: 10px; padding: 16px; font-size: 0.84rem; color: var(--muted); }
+    .ai-shimmer {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(90deg, var(--surface-alt), var(--primary-light), var(--surface-alt));
+      background-size: 200% 100%; animation: shimmer 1.2s linear infinite;
+    }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+    .ai-suggestions { display: flex; gap: 6px; flex-wrap: wrap; padding-bottom: 10px; }
+
     /* ================= RESPONSIVE ================= */
     @media (max-width: 768px) {
       .main-nav { display: none; }
@@ -936,6 +1003,14 @@
   </style>
 </head>
 <body>
+
+<div id="splash">
+  <div class="splash-inner">
+    <img src="gullyradar-logo.png" alt="GullyRadar logo" />
+    <div class="splash-name">GullyRadar</div>
+    <div class="splash-sub">See your gully, live</div>
+  </div>
+</div>
 
 <div class="app-shell">
   <!-- ===== TOP HEADER (Symplyve Style) ===== -->
@@ -951,7 +1026,7 @@
         <span id="gps-pill-text">Locating…</span>
       </button>
 
-      <button class="btn-icon" onclick="openModal('ai-modal')" title="Ask RAGina AI">
+      <button class="btn-icon" onclick="switchTab('ai')" title="Ask RAGina AI">
         <i class="bi bi-stars" style="color:var(--primary);"></i>
       </button>
 
@@ -968,9 +1043,19 @@
         <i class="bi bi-person-lock"></i> <span>Sign In</span>
       </button>
 
-      <div id="header-user-chip" class="user-chip hidden" onclick="switchTab('settings')" title="Profile & Settings">
-        <div class="user-avatar" id="header-avatar">GR</div>
-        <span class="user-name-label" id="header-username">Rider</span>
+      <div class="user-chip-wrap">
+        <button id="header-user-chip" class="user-chip hidden" onclick="toggleAvatarMenu(event)" title="Account, settings & preferences" aria-haspopup="menu" aria-expanded="false">
+          <div class="user-avatar" id="header-avatar">GR</div>
+          <span class="user-name-label" id="header-username">Rider</span>
+          <i class="bi bi-chevron-down" style="font-size:0.65rem;color:var(--muted);"></i>
+        </button>
+        <div id="avatar-menu" class="gr-menu hidden" role="menu">
+          <button onclick="avatarMenuGo('settings')"><i class="bi bi-sliders"></i> Settings</button>
+          <button onclick="openPreferences()"><i class="bi bi-gear"></i> Preferences</button>
+          <button onclick="avatarMenuRiderCard()"><i class="bi bi-person-vcard"></i> My rider card</button>
+          <button onclick="avatarMenuTheme()"><i class="bi bi-circle-half"></i> Toggle theme</button>
+          <button id="avatar-auth-action" onclick="avatarMenuAuth()" style="color:var(--danger);"><i class="bi bi-box-arrow-right"></i> Sign out</button>
+        </div>
       </div>
 
       <button class="btn-primary-grad" onclick="openModal('lane-modal')">
@@ -985,6 +1070,7 @@
     <a class="nav-link active" data-tab="map" onclick="switchTab('map')"><i class="bi bi-map"></i> Pulse Map</a>
     <a class="nav-link" data-tab="lanes" onclick="switchTab('lanes')"><i class="bi bi-signpost-split"></i> Lanes <span class="nav-badge" id="badge-lanes">0</span></a>
     <a class="nav-link" data-tab="hive" onclick="switchTab('hive')"><i class="bi bi-chat-square-heart"></i> Hive</a>
+    <a class="nav-link" data-tab="ai" onclick="switchTab('ai')"><i class="bi bi-stars"></i> RAGina AI</a>
     <a class="nav-link" data-tab="near" onclick="switchTab('near')"><i class="bi bi-broadcast"></i> Near Mesh</a>
     <a class="nav-link" data-tab="chat" onclick="switchTab('chat')"><i class="bi bi-chat-dots"></i> Peer Chat</a>
     <a class="nav-link" data-tab="settings" onclick="switchTab('settings')"><i class="bi bi-sliders"></i> Settings</a>
@@ -1133,6 +1219,40 @@
             <a class="btn-primary-grad" href="https://github.com/suryasticsai/GullyRadar" target="_blank" rel="noopener" style="text-decoration:none;"><i class="bi bi-star-fill"></i> Star the repo</a>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- 3B. RAGINA AI GUIDE (full screen, no voice) -->
+    <section id="view-ai" class="view-section">
+      <div class="ai-shell">
+        <div class="ai-hero">
+          <img src="gullyradar-logo.png" alt="GullyRadar" />
+          <div>
+            <h2>RAGina · Hyderabad AI Guide</h2>
+            <p>Routes, buses, metro, fares and local tips – answered as rich cards.</p>
+          </div>
+        </div>
+
+        <div class="ai-thread" id="ai-thread">
+          <div class="ai-msg">
+            <div class="ai-card">
+              <div class="ai-card-head"><img src="gullyradar-logo.png" alt="" /> RAGina <span class="ai-badge">AI guide</span></div>
+              <div class="ai-card-body">Namaste 👋 Ask me about Hyderabad routes, TGSRTC buses, metro lines, fares or nearby food. I answer with tables and cards when it helps.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ai-suggestions">
+          <button type="button" class="map-chip" onclick="askRaginaQuick('How to go to LB Nagar?')">🚇 LB Nagar</button>
+          <button type="button" class="map-chip" onclick="askRaginaQuick('Which TGSRTC bus goes to Secunderabad?')">🚌 TGSRTC bus</button>
+          <button type="button" class="map-chip" onclick="askRaginaQuick('Nearest metro station to HITEC City?')">🚉 Metro</button>
+          <button type="button" class="map-chip" onclick="askRaginaQuick('Cheap food near Charminar?')">🍛 Food</button>
+        </div>
+
+        <form class="ai-input-bar" onsubmit="askRaginaSubmit(event)">
+          <input type="text" id="ai-prompt-input" class="form-input" placeholder="Ask RAGina anything about Hyderabad…" required />
+          <button type="submit" class="btn-primary-grad"><i class="bi bi-send-fill"></i></button>
+        </form>
       </div>
     </section>
 
@@ -1356,6 +1476,7 @@
     <button class="bnav-btn active" data-tab="map" onclick="switchTab('map')"><i class="bi bi-map"></i><span>Pulse</span></button>
     <button class="bnav-btn" data-tab="lanes" onclick="switchTab('lanes')"><i class="bi bi-signpost-split"></i><span>Lanes</span></button>
     <button class="bnav-btn" data-tab="hive" onclick="switchTab('hive')"><i class="bi bi-chat-square-heart"></i><span>Hive</span></button>
+    <button class="bnav-btn" data-tab="ai" onclick="switchTab('ai')"><i class="bi bi-stars"></i><span>AI</span></button>
     <button class="bnav-btn" data-tab="near" onclick="switchTab('near')"><i class="bi bi-broadcast"></i><span>Near</span></button>
     <button class="bnav-btn" data-tab="chat" onclick="switchTab('chat')"><i class="bi bi-chat-dots"></i><span>Chat</span></button>
   </nav>
@@ -1486,27 +1607,42 @@
   </div>
 </div>
 
-<!-- ===== RAGINA AI COMMUTE ASSISTANT MODAL (Sandesai USP) ===== -->
-<div id="ai-modal" class="modal-backdrop">
-  <div class="modal-box">
+<!-- ===== PREFERENCES MODAL ===== -->
+<div id="prefs-modal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:420px;">
     <div class="card-header">
-      <h4><i class="bi bi-stars text-primary"></i> Ask RAGina · Hyderabad Guide</h4>
-      <button class="btn-icon" onclick="closeModal('ai-modal')"><i class="bi bi-x-lg"></i></button>
+      <h4><i class="bi bi-gear"></i> Preferences</h4>
+      <button class="btn-icon" onclick="closeModal('prefs-modal')"><i class="bi bi-x-lg"></i></button>
     </div>
-    <div class="card-body" style="display:grid;gap:0.75rem;">
-      <div id="ai-answer-box" style="min-height:80px;max-height:220px;overflow-y:auto;background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:0.75rem;font-size:0.84rem;line-height:1.45;">
-        Ask me about Hyderabad routes, TGSRTC buses, or nearby stops!
+    <div class="card-body" style="display:grid;gap:1rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+        <div><div style="font-weight:600;font-size:0.86rem;">Theme</div><div style="font-size:0.74rem;color:var(--muted);">Light or dark interface</div></div>
+        <select id="pref-theme" class="form-input" style="width:auto;" onchange="applyTheme(this.value)">
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
       </div>
-      <form style="display:flex;gap:8px;" onsubmit="askRaginaSubmit(event)">
-        <input type="text" id="ai-prompt-input" class="form-input" placeholder="e.g. Best way from Ameerpet to HITEC City?" required />
-        <button type="submit" class="btn-primary-grad"><i class="bi bi-send-fill"></i></button>
-      </form>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button type="button" class="btn-outline" style="font-size:0.72rem;padding:3px 9px;" onclick="askRaginaQuick('How to go to LB Nagar?')">LB Nagar</button>
-        <button type="button" class="btn-outline" style="font-size:0.72rem;padding:3px 9px;" onclick="askRaginaQuick('Which TGSRTC bus goes to Secunderabad?')">TGSRTC bus</button>
-        <button type="button" class="btn-outline" style="font-size:0.72rem;padding:3px 9px;" onclick="askRaginaQuick('Nearest metro station to HITEC City?')">Metro</button>
-        <button type="button" class="btn-outline" style="font-size:0.72rem;padding:3px 9px;" onclick="askRaginaQuick('Cheap food near Charminar?')">Food</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+        <div><div style="font-weight:600;font-size:0.86rem;">Map style</div><div style="font-size:0.74rem;color:var(--muted);">Tiles for the pulse map</div></div>
+        <select id="pref-map" class="form-input" style="width:auto;" onchange="setMapTheme(this.value)">
+          <option value="bright">Bright</option>
+          <option value="dark">Dark</option>
+          <option value="satellite">Satellite</option>
+          <option value="terrain">Terrain</option>
+        </select>
       </div>
+      <label style="display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;">
+        <div><div style="font-weight:600;font-size:0.86rem;">Ghost mode</div><div style="font-size:0.74rem;color:var(--muted);">Hide your location from peers</div></div>
+        <input type="checkbox" id="pref-ghost" style="width:20px;height:20px;" onchange="toggleGhostMode(this.checked)" />
+      </label>
+      <label style="display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;">
+        <div><div style="font-weight:600;font-size:0.86rem;">Notifications</div><div style="font-size:0.74rem;color:var(--muted);">Activity in the bell menu</div></div>
+        <input type="checkbox" id="pref-notif" style="width:20px;height:20px;" onchange="setNotificationsEnabled(this.checked)" />
+      </label>
+      <label style="display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;">
+        <div><div style="font-weight:600;font-size:0.86rem;">Follow my position</div><div style="font-size:0.74rem;color:var(--muted);">Keep the map centred while moving</div></div>
+        <input type="checkbox" id="pref-follow" style="width:20px;height:20px;" onchange="setAutoFollow(this.checked)" />
+      </label>
     </div>
   </div>
 </div>
@@ -1720,6 +1856,7 @@
   let notifications = JSON.parse(localStorage.getItem('gr_notifications') || '[]');
 
   function pushNotification(text, icon = 'bi-bell', level = 'info') {
+    if (!state.notificationsEnabled) return;
     notifications.unshift({
       id: 'n-' + Date.now() + Math.random().toString(16).slice(2, 5),
       text, icon, level,
@@ -1848,6 +1985,8 @@
     theme: localStorage.getItem('gr_theme') || 'light',
     mapTheme: localStorage.getItem('gr_map_theme') || 'bright',
     ghost: localStorage.getItem('gr_ghost') === 'true',
+    notificationsEnabled: localStorage.getItem('gr_notif_enabled') !== 'false',
+    autoFollow: localStorage.getItem('gr_autofollow') === 'true',
     coords: { lat: 17.3850, lng: 78.4867, accuracy: 0, source: 'hyderabad' },
     filter: 'live',
     tapPinMode: false,
@@ -2451,6 +2590,8 @@
       userCircle.setLatLng([lat, lng]).setRadius(acc || 150);
     }
 
+    if (userMarker && source === 'gps' && state.autoFollow && mapHasSize()) map.panTo([lat, lng]);
+
     if (!state.ghost && source === 'gps') {
       activeConns.forEach(c => {
         if (c.open) c.send({ type: 'LOCATION', from: state.profile.name, lat, lng, ts: Date.now() });
@@ -2700,7 +2841,8 @@
         lat: state.coords.lat + (Math.random() - 0.5) * 0.008,
         lng: state.coords.lng + (Math.random() - 0.5) * 0.008,
         live: true,
-        mine: true
+        mine: true,
+        peerId: (typeof peer !== 'undefined' && peer?.id) ? peer.id : ''
       };
 
       state.lanes.unshift(lane);
@@ -2760,8 +2902,10 @@
     if (!lane) return;
     switchTab('chat');
     if (lane.peerId) {
+      state.chatPeer = lane.peerId;
       document.getElementById('target-peer-input').value = lane.peerId;
       connectToPeer();
+      showToast(`Connecting to ${lane.driver}…`);
     } else {
       showToast(`Open Peer Chat to message ${lane.driver}`);
     }
@@ -3140,7 +3284,7 @@
       }
       if (data && data.type === 'gr-sync-lane' && data.lane) {
         if (!state.lanes.some(l => l.id === data.lane.id)) {
-          state.lanes.unshift({ ...data.lane, mine: false });
+          state.lanes.unshift({ ...data.lane, mine: false, peerId: data.lane.peerId || conn.peer });
           localStorage.setItem('gr_lanes', JSON.stringify(state.lanes));
           renderLanes();
           renderMapMarkers();
@@ -3350,8 +3494,39 @@
   }
 
   function askRaginaQuick(q) {
-    document.getElementById('ai-prompt-input').value = q;
+    switchTab('ai');
+    const inp = document.getElementById('ai-prompt-input');
+    if (inp) inp.value = q;
     askRaginaSubmit(new Event('submit'));
+  }
+
+  function appendAiMessage(kind, html) {
+    const thread = document.getElementById('ai-thread');
+    if (!thread) return null;
+    const el = document.createElement('div');
+    el.className = `ai-msg ${kind === 'user' ? 'ai-msg-user' : ''}`;
+    el.innerHTML = html;
+    thread.appendChild(el);
+    thread.scrollTop = thread.scrollHeight;
+    return el;
+  }
+
+  function renderAiAnswer(text) {
+    return `
+      <div class="ai-card">
+        <div class="ai-card-head"><img src="gullyradar-logo.png" alt="" /> RAGina <span class="ai-badge">AI guide</span></div>
+        <div class="ai-card-body">${formatRaginaAnswer(text)}</div>
+        <div class="ai-card-actions">
+          <button class="action-btn" onclick="copyAiAnswer(this)"><i class="bi bi-clipboard"></i> Copy</button>
+          <button class="action-btn" onclick="askRaginaQuick('Give more details with a table')"><i class="bi bi-arrow-repeat"></i> More detail</button>
+          <button class="action-btn" onclick="switchTab('map')"><i class="bi bi-map"></i> Open map</button>
+        </div>
+      </div>`;
+  }
+
+  function copyAiAnswer(btn) {
+    const text = btn.closest('.ai-card')?.querySelector('.ai-card-body')?.innerText || '';
+    navigator.clipboard?.writeText(text).then(() => showToast('Answer copied ✓', 'success'));
   }
 
   async function askRaginaSubmit(e) {
@@ -3359,20 +3534,30 @@
     const inp = document.getElementById('ai-prompt-input');
     const q = inp.value.trim();
     if (!q) return;
-    const box = document.getElementById('ai-answer-box');
-    box.innerHTML = `<span style="color:var(--muted)"><i class="bi bi-arrow-repeat" style="display:inline-block;animation:grSpin 1s linear infinite;"></i> RAGina is thinking…</span>`;
+    inp.value = '';
+    appendAiMessage('user', `<div class="ai-user-bubble">${esc(q)}</div>`);
+    const thinking = appendAiMessage('bot', `
+      <div class="ai-card">
+        <div class="ai-card-head"><img src="gullyradar-logo.png" alt="" /> RAGina <span class="ai-badge">thinking</span></div>
+        <div class="ai-thinking"><div class="ai-shimmer"></div><span>Finding the best Hyderabad answer…</span></div>
+      </div>`);
     try {
       const res = await fetch('https://ragina-crawler-ragina.vercel.app/api/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: `You are RAGina, a Hyderabad commute & GullyRadar assistant. Answer concisely:\n${q}` })
+        body: JSON.stringify({ prompt: `You are RAGina, a Hyderabad commute & GullyRadar assistant. Answer concisely. When listing options use a markdown table with short cells:\n${q}` })
       });
       const data = await res.json();
-      box.innerHTML = formatRaginaAnswer(data.text || 'No response.');
-      box.scrollTop = 0;
+      if (thinking) thinking.innerHTML = renderAiAnswer(data.text || 'No response.');
     } catch (err) {
-      box.innerHTML = `<span style="color:var(--danger)">Could not reach RAGina right now. Check your connection and try again.</span>`;
+      if (thinking) thinking.innerHTML = `
+        <div class="ai-card" style="border-color:rgba(239,68,68,0.35)">
+          <div class="ai-card-head">⚠️ RAGina</div>
+          <div class="ai-card-body">Could not reach RAGina right now. Check your connection and try again.</div>
+        </div>`;
     }
+    const thread = document.getElementById('ai-thread');
+    if (thread) thread.scrollTop = thread.scrollHeight;
   }
 
   function connectToPeer() {
@@ -3605,6 +3790,56 @@
     navigator.clipboard?.writeText(url);
     showToast('Invite link copied ✓');
   }
+  /* ---------- Avatar menu & preferences ---------- */
+  function closeAvatarMenu() {
+    document.getElementById('avatar-menu')?.classList.add('hidden');
+    document.getElementById('header-user-chip')?.setAttribute('aria-expanded', 'false');
+  }
+
+  function toggleAvatarMenu(e) {
+    e?.stopPropagation();
+    const menu = document.getElementById('avatar-menu');
+    if (!menu) return;
+    const willOpen = menu.classList.contains('hidden');
+    menu.classList.toggle('hidden');
+    document.getElementById('header-user-chip')?.setAttribute('aria-expanded', String(willOpen));
+  }
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.user-chip-wrap')) closeAvatarMenu();
+  });
+
+  function avatarMenuGo(tab) { closeAvatarMenu(); switchTab(tab); }
+  function avatarMenuRiderCard() { closeAvatarMenu(); openRiderCard(state.profile.name, state.profile.photo); }
+  function avatarMenuTheme() { closeAvatarMenu(); toggleTheme(); }
+  function avatarMenuAuth() {
+    closeAvatarMenu();
+    if (state.authUser) handleSettingsAuth();
+    else openAuthModal('login');
+  }
+
+  function openPreferences() {
+    closeAvatarMenu();
+    document.getElementById('pref-theme').value = state.theme;
+    document.getElementById('pref-map').value = state.mapTheme;
+    document.getElementById('pref-ghost').checked = state.ghost;
+    document.getElementById('pref-notif').checked = state.notificationsEnabled;
+    document.getElementById('pref-follow').checked = state.autoFollow;
+    openModal('prefs-modal');
+  }
+
+  function setNotificationsEnabled(v) {
+    state.notificationsEnabled = v;
+    localStorage.setItem('gr_notif_enabled', String(v));
+    showToast(v ? 'Notifications on' : 'Notifications muted', 'info');
+  }
+
+  function setAutoFollow(v) {
+    state.autoFollow = v;
+    localStorage.setItem('gr_autofollow', String(v));
+    if (v) recenterMap();
+  }
+
   function clearLocalData() {
     localStorage.removeItem('gr_lanes');
     localStorage.removeItem('gr_posts');
@@ -3678,12 +3913,18 @@
   function syncProfileUI() {
     const signedIn = !!state.authUser;
     document.getElementById('btn-auth').classList.toggle('hidden', signedIn);
-    document.getElementById('header-user-chip').classList.toggle('hidden', !signedIn);
+    document.getElementById('header-user-chip').classList.remove('hidden');
     document.getElementById('btn-settings-auth').textContent = signedIn ? 'Sign Out' : 'Sign In / Sign Up';
-    document.getElementById('header-username').textContent = state.profile.name;
+    document.getElementById('header-username').textContent = signedIn ? state.profile.name : 'Guest';
+    document.getElementById('avatar-auth-action').innerHTML = signedIn
+      ? '<i class="bi bi-box-arrow-right"></i> Sign out'
+      : '<i class="bi bi-box-arrow-in-right"></i> Sign in';
 
     const av = document.getElementById('header-avatar');
-    av.textContent = state.profile.photo ? '' : state.profile.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    const initials = signedIn
+      ? state.profile.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()
+      : 'GR';
+    av.textContent = state.profile.photo ? '' : initials;
     av.style.backgroundImage = state.profile.photo ? `url("${state.profile.photo}")` : '';
     av.style.backgroundSize = 'cover';
     av.style.backgroundPosition = 'center';
@@ -3711,6 +3952,10 @@
   function toggleGhostMode(val) {
     state.ghost = val;
     localStorage.setItem('gr_ghost', String(val));
+    const setGhost = document.getElementById('set-ghost');
+    if (setGhost) setGhost.checked = val;
+    const prefGhost = document.getElementById('pref-ghost');
+    if (prefGhost) prefGhost.checked = val;
     if (val) {
       setGpsBadge('Ghost Mode', 'error');
       showToast('Ghost mode ON – you are hidden from peers', 'info');
@@ -3735,6 +3980,14 @@
   toggleRtcBuses();
   syncYamlBackend(false);
   setInterval(() => syncYamlBackend(false), 30000);
+
+  // Hide the splash once the first paint is ready.
+  setTimeout(() => {
+    const splash = document.getElementById('splash');
+    if (!splash) return;
+    splash.style.opacity = '0';
+    setTimeout(() => splash.remove(), 400);
+  }, 450);
 </script>
 </body>
 </html>
