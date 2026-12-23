@@ -6,6 +6,8 @@
   <title>GullyRadar · Community Radar & Live Lanes</title>
   <meta name="description" content="GullyRadar — Live community map, peer lanes, local mesh radar, and Hive social board." />
   <meta name="theme-color" content="#2563eb" />
+  <link rel="icon" type="image/png" href="gullyradar-logo.png" />
+  <link rel="apple-touch-icon" href="gullyradar-logo.png" />
 
   <!-- Fonts (Symplyve aesthetic: Inter + Outfit) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -765,48 +767,6 @@
     .bnav-btn i { font-size: 1.15rem; }
     .bnav-btn.active { color: var(--primary); }
 
-    /* ================= DEBUG CONSOLE (Symplyve Style) ================= */
-    .debug-console {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: 320px;
-      background: #0f172a;
-      color: #e2e8f0;
-      z-index: 2500;
-      transform: translateY(100%);
-      transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
-      display: flex;
-      flex-direction: column;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      border-top: 3px solid var(--primary);
-      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.35);
-    }
-    .debug-console.open { transform: translateY(0); }
-    .debug-header {
-      background: #1e293b;
-      padding: 0.65rem 1.1rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 1px solid #334155;
-      font-size: 0.8rem;
-    }
-    .debug-body {
-      flex: 1;
-      overflow-y: auto;
-      padding: 0.75rem 1.1rem;
-      font-size: 0.76rem;
-      line-height: 1.45;
-    }
-    .log-line { display: flex; gap: 10px; border-bottom: 1px solid #1e293b; padding: 3px 0; }
-    .log-time { color: #64748b; white-space: nowrap; }
-    .log-line.error .log-msg { color: #f87171; }
-    .log-line.warn .log-msg { color: #fbbf24; }
-    .log-line.info .log-msg { color: #38bdf8; }
-    .log-line.success .log-msg { color: #4ade80; }
-
     /* ================= MODALS & TOASTS ================= */
     .modal-backdrop {
       position: fixed;
@@ -874,6 +834,97 @@
       animation: radarRipple 2s infinite;
     }
 
+    /* ================= BRANDING, MEDIA & SOCIAL ================= */
+    .brand-logo {
+      width: 36px; height: 36px; border-radius: 10px; object-fit: cover;
+      box-shadow: 0 4px 12px -2px rgba(37, 99, 235, 0.4);
+      background: #fff; flex-shrink: 0;
+    }
+    .avatar-img {
+      width: 28px; height: 28px; border-radius: 50%; object-fit: cover;
+      border: 1px solid var(--border); background: var(--surface-alt); flex-shrink: 0;
+    }
+    .avatar-img.lg { width: 44px; height: 44px; }
+    .avatar-img.sm { width: 22px; height: 22px; }
+    .avatar-img.xl { width: 72px; height: 72px; border-width: 2px; }
+
+    .post-media {
+      margin-top: 10px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border);
+      cursor: zoom-in; background: var(--surface-alt); max-height: 320px;
+    }
+    .post-media img { width: 100%; max-height: 320px; object-fit: cover; display: block; transition: transform 0.25s ease; }
+    .post-media:hover img { transform: scale(1.02); }
+
+    .post-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .action-btn {
+      background: var(--surface-alt); border: 1px solid var(--border); color: var(--text);
+      border-radius: 999px; padding: 4px 11px; font-size: 0.76rem; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 5px; cursor: pointer; transition: all 0.18s;
+    }
+    .action-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .action-btn.liked { background: rgba(239, 68, 68, 0.1); color: var(--danger); border-color: rgba(239, 68, 68, 0.35); }
+    .action-btn.liked i { animation: grPop 0.3s ease; }
+    .action-btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+    @keyframes grPop { 0% { transform: scale(0.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+    @keyframes grSpin { to { transform: rotate(360deg); } }
+
+    .comments-box { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 10px; display: grid; gap: 8px; }
+    .comment-row { display: flex; gap: 8px; align-items: flex-start; font-size: 0.8rem; }
+    .comment-body { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 10px; padding: 6px 9px; flex: 1; }
+    .comment-meta { font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
+    .comment-del { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 0.7rem; padding: 2px; }
+    .comment-del:hover { color: var(--danger); }
+    .comment-input-row { display: flex; gap: 6px; }
+    .comment-input-row input { flex: 1; padding: 0.4rem 0.7rem; font-size: 0.8rem; }
+
+    .progress-toast { flex-direction: column; align-items: stretch; gap: 6px; min-width: 240px; }
+    .progress-track { height: 5px; background: var(--surface-alt); border-radius: 99px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), var(--accent)); border-radius: 99px; transition: width 0.25s ease; }
+    .progress-label { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); }
+
+    .media-preview {
+      width: 100%; aspect-ratio: 1 / 1; max-height: 220px; object-fit: cover;
+      border-radius: 12px; border: 1px solid var(--border); display: none;
+    }
+    .media-preview.show { display: block; }
+
+    .lightbox-box { max-width: 92vw; }
+    .lightbox-box img { max-width: 100%; max-height: 78vh; border-radius: 12px; display: block; margin: 0 auto; object-fit: contain; }
+
+    .ragina-table-wrap { overflow-x: auto; margin: 8px 0; }
+    .ragina-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    .ragina-table th, .ragina-table td { border: 1px solid var(--border); padding: 5px 8px; text-align: left; vertical-align: top; }
+    .ragina-table th { background: var(--surface); font-weight: 700; }
+    .ragina-table tr:nth-child(even) td { background: var(--surface-alt); }
+
+    .notif-item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 0.82rem; align-items: flex-start; }
+    .notif-item:last-child { border-bottom: none; }
+    .notif-icon { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--primary-light); color: var(--primary); flex-shrink: 0; }
+
+    .bus-pin.tracked .bus-pin-no { background: #f59e0b; color: #111827; }
+    .bus-pin.tracked .bus-pin-veh { filter: drop-shadow(0 0 7px rgba(245, 158, 11, 0.85)); }
+
+    .bus-number-chip {
+      display: inline-flex; align-items: center; gap: 5px; background: var(--surface-alt);
+      border: 1px solid var(--border); border-radius: 999px; padding: 3px 9px; font-size: 0.74rem; font-weight: 600;
+    }
+    .bus-number-chip button { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 0.7rem; }
+    .bus-number-chip button:hover { color: var(--danger); }
+
+    .credits-card { display: grid; gap: 10px; }
+    .credits-logo { width: 56px; height: 56px; border-radius: 14px; object-fit: cover; }
+    .credits-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .credits-links a { text-decoration: none; }
+
+    .photo-settings-row { display: flex; align-items: center; gap: 12px; }
+    .photo-settings-row .avatar-img { width: 56px; height: 56px; }
+
+    .table-wrap { overflow-x: auto; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    .data-table th, .data-table td { border: 1px solid var(--border); padding: 7px 9px; text-align: left; }
+    .data-table th { background: var(--surface-alt); font-weight: 700; }
+    .data-table tr:nth-child(even) td { background: var(--surface-alt); }
+
     /* ================= RESPONSIVE ================= */
     @media (max-width: 768px) {
       .main-nav { display: none; }
@@ -890,7 +941,7 @@
   <!-- ===== TOP HEADER (Symplyve Style) ===== -->
   <header class="top-header">
     <div class="brand" onclick="switchTab('map')" title="GullyRadar">
-      <div class="brand-icon"><i class="bi bi-radar"></i></div>
+      <img src="gullyradar-logo.png" alt="GullyRadar logo" class="brand-logo" />
       <span class="brand-name">GullyRadar</span>
     </div>
 
@@ -908,8 +959,9 @@
         <i id="theme-icon" class="bi bi-moon-stars"></i>
       </button>
 
-      <button class="btn-icon" onclick="toggleDebug()" title="Toggle Debug Console">
-        <i class="bi bi-terminal"></i>
+      <button class="btn-icon" onclick="openNotifications()" title="Notifications">
+        <i class="bi bi-bell"></i>
+        <span id="notif-dot" class="notif-dot hidden"></span>
       </button>
 
       <button id="btn-auth" class="btn-outline" onclick="openAuthModal('login')" style="padding:0.38rem 0.75rem;">
@@ -959,6 +1011,7 @@
         <div class="map-chips">
           <button class="map-chip active" onclick="setMapFilter('live', this)">⚡ Live now</button>
           <button class="map-chip" id="chip-rtc" onclick="toggleRtcBuses(this)">🚌 Active RTC</button>
+          <button class="map-chip" id="chip-busno" onclick="openBusModal()">🚌 Bus No.</button>
           <button class="map-chip active" id="chip-snaps" onclick="toggleSnaps(this)">📸 Snaps</button>
           <button class="map-chip" onclick="setMapFilter('all', this)">All lanes</button>
           <button class="map-chip" onclick="setMapFilter('seats', this)">Has seats</button>
@@ -1069,6 +1122,17 @@
         </div>
 
         <div id="hive-posts"></div>
+
+        <div class="card" style="margin-top:1rem;">
+          <div class="card-body" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <img src="gullyradar-logo.png" alt="GullyRadar" class="credits-logo" style="width:44px;height:44px;" />
+            <div style="flex:1;min-width:180px;">
+              <div style="font-weight:700;">Made by Sai Varakala</div>
+              <div style="font-size:0.78rem;color:var(--muted);">Community radar for Hyderabad · <a href="https://github.com/suryasticsai" target="_blank" rel="noopener">@suryasticsai</a></div>
+            </div>
+            <a class="btn-primary-grad" href="https://github.com/suryasticsai/GullyRadar" target="_blank" rel="noopener" style="text-decoration:none;"><i class="bi bi-star-fill"></i> Star the repo</a>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1101,6 +1165,15 @@
     <!-- 5. PEER CHAT (Sandesai WebRTC + Voice + Chunked File Transfer) -->
     <section id="view-chat" class="view-section">
       <div class="container-max">
+        <div id="chat-auth-gate" class="card">
+          <div class="card-body" style="text-align:center;display:grid;gap:10px;justify-items:center;">
+            <i class="bi bi-shield-lock" style="font-size:2rem;color:var(--primary);"></i>
+            <div style="font-weight:700;font-size:1rem;">Sign in to chat</div>
+            <p style="font-size:0.82rem;color:var(--muted);max-width:380px;">Peer Chat is for registered riders only. Create an account to message individuals nearby, one to one.</p>
+            <button class="btn-primary-grad" onclick="openAuthModal('signup')"><i class="bi bi-person-plus"></i> Create account</button>
+          </div>
+        </div>
+
         <div id="incoming-call-bar" class="card hidden" style="border-left:4px solid var(--success);margin-bottom:0.75rem;">
           <div class="card-body" style="display:flex;justify-content:space-between;align-items:center;padding:0.75rem 1rem;">
             <div>
@@ -1114,13 +1187,16 @@
           </div>
         </div>
 
-        <div class="card chat-box">
+        <div id="chat-box-card" class="card chat-box hidden">
           <div class="card-header" style="flex-wrap:wrap;gap:8px;">
             <div>
               <h4 id="chat-room-title">Hyderabad Peer Chat</h4>
-              <span style="font-size:0.74rem;color:var(--muted);" id="chat-peer-sub">P2P WebRTC · Voice · 16KB Chunked Files</span>
+              <span style="font-size:0.74rem;color:var(--muted);" id="chat-peer-sub">Registered riders · P2P WebRTC · 16KB files</span>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <select id="chat-target-select" class="form-input" style="width:150px;padding:0.35rem 0.65rem;" onchange="state.chatPeer=this.value" title="Choose who to message">
+                <option value="">Public room</option>
+              </select>
               <input type="text" id="target-peer-input" class="form-input" placeholder="Peer ID..." style="width:130px;padding:0.35rem 0.65rem;" />
               <button class="btn-outline" onclick="connectToPeer()">Connect</button>
               <button class="btn-outline" id="btn-voice-call" onclick="startVoiceCall()" title="Start WebRTC Voice Call"><i class="bi bi-telephone"></i></button>
@@ -1153,6 +1229,13 @@
               <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Display Name</label>
               <input type="text" id="set-name" class="form-input" placeholder="Your name" />
             </div>
+            <div class="photo-settings-row">
+              <img id="set-photo-preview" class="avatar-img" alt="Profile photo" style="width:56px;height:56px;display:none;" />
+              <div style="flex:1;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Profile Photo (auto-cropped square)</label>
+                <input type="file" id="set-photo-input" class="form-input" accept="image/*" onchange="uploadProfilePhoto(event)" />
+              </div>
+            </div>
             <div>
               <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Vehicle / Plate ID</label>
               <input type="text" id="set-vehicle" class="form-input" placeholder="e.g. TS-09-AB-1234" />
@@ -1165,8 +1248,17 @@
               <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Emergency Contact (Optional, for SOS)</label>
               <input type="tel" id="set-sos-phone" class="form-input" placeholder="e.g. +919876543210" />
             </div>
+            <div>
+              <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Bio (shown on your rider card)</label>
+              <input type="text" id="set-bio" class="form-input" placeholder="e.g. Daily commuter, Madhapur → Secunderabad" maxlength="120" />
+            </div>
+            <div>
+              <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Phone (Optional, for peer contact)</label>
+              <input type="tel" id="set-phone" class="form-input" placeholder="e.g. +919876543210" />
+            </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button class="btn-primary-grad" onclick="saveProfile()">Save Profile</button>
+              <button class="btn-outline" onclick="openRiderCard(state.profile.name, state.profile.photo)"><i class="bi bi-person-vcard"></i> My Rider Card</button>
               <button class="btn-outline" onclick="shareInviteLink()"><i class="bi bi-link-45deg"></i> Share Invite Link</button>
             </div>
           </div>
@@ -1200,6 +1292,57 @@
                 <div style="font-size:0.75rem;color:var(--muted);">Clear cached lanes, posts, and chat history on this device</div>
               </div>
               <button class="btn-outline" style="color:var(--danger);border-color:rgba(239,68,68,0.35);" onclick="clearLocalData()">Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h4><i class="bi bi-cloud-arrow-up"></i> Photo Uploads & Backend</h4></div>
+          <div class="card-body" style="display:grid;gap:0.85rem;">
+            <p style="font-size:0.78rem;color:var(--muted);">Photos are cropped square and uploaded to Google Drive through <code>apps-script/Code.gs</code>. Paste your deployed Web App URL and API key here (stored only on this device). Without them, photos stay on this device.</p>
+            <div>
+              <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Apps Script Web App URL</label>
+              <input type="url" id="set-apps-url" class="form-input" placeholder="https://script.google.com/macros/s/.../exec" />
+            </div>
+            <div>
+              <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Apps Script API Key</label>
+              <input type="password" id="set-apps-key" class="form-input" placeholder="API_KEY from Code.gs" />
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn-primary-grad" onclick="saveBackendSettings()"><i class="bi bi-check2"></i> Save</button>
+              <button class="btn-outline" onclick="testBackendConnection()"><i class="bi bi-plug"></i> Test connection</button>
+            </div>
+            <div id="backend-test-status" style="font-size:0.78rem;color:var(--muted);"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h4><i class="bi bi-info-circle"></i> About & How to Use</h4></div>
+          <div class="card-body credits-card">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <img src="gullyradar-logo.png" alt="GullyRadar" class="credits-logo" />
+              <div>
+                <div style="font-family:'Outfit',sans-serif;font-weight:700;font-size:1.1rem;">GullyRadar</div>
+                <div style="font-size:0.78rem;color:var(--muted);">See your gully, live · Hyderabad</div>
+              </div>
+            </div>
+            <div style="font-size:0.82rem;line-height:1.6;color:var(--muted);">
+              <strong style="color:var(--text);">How to use</strong>
+              <ol style="margin:6px 0 0 18px;padding:0;">
+                <li>Allow location, or tap the pin button on the map to set your spot.</li>
+                <li>Open <strong>Lanes</strong> to share or find a ride, and <strong>Chat</strong> for one-to-one messages.</li>
+                <li>Post updates and photos in the <strong>Hive</strong> – tap a photo to view it full size.</li>
+                <li>Use <strong>🚌 Active RTC</strong> and add your bus number to track it.</li>
+                <li>Turn on <strong>Ghost Mode</strong> above to stay invisible.</li>
+              </ol>
+            </div>
+            <div style="font-size:0.82rem;line-height:1.6;color:var(--muted);">
+              <strong style="color:var(--text);">Made by</strong> Sai Varakala
+              <div class="credits-links" style="margin-top:8px;">
+                <a class="btn-outline" href="https://github.com/suryasticsai" target="_blank" rel="noopener"><i class="bi bi-github"></i> @suryasticsai</a>
+                <a class="btn-outline" href="https://github.com/suryasticsai/GullyRadar" target="_blank" rel="noopener"><i class="bi bi-folder2-open"></i> GullyRadar</a>
+                <a class="btn-primary-grad" href="https://github.com/suryasticsai/GullyRadar" target="_blank" rel="noopener" style="text-decoration:none;"><i class="bi bi-star-fill"></i> Star on GitHub</a>
+              </div>
             </div>
           </div>
         </div>
@@ -1241,6 +1384,19 @@
         <input type="text" id="lane-time" class="form-input" placeholder="Time (e.g. Now / 9:30 AM)" value="Leaving now" />
         <input type="number" id="lane-fare" class="form-input" placeholder="Fare ₹ (0 = Free)" value="20" min="0" />
       </div>
+      <textarea id="lane-notes" class="form-input" rows="2" placeholder="Notes: luggage, pickup point, contact… (optional)"></textarea>
+      <div style="display:flex;flex-wrap:wrap;gap:10px 16px;font-size:0.78rem;color:var(--muted);">
+        <label style="display:flex;align-items:center;gap:5px;"><input type="checkbox" id="lane-ac" /> AC</label>
+        <label style="display:flex;align-items:center;gap:5px;"><input type="checkbox" id="lane-ladies" /> Ladies only</label>
+        <label style="display:flex;align-items:center;gap:5px;"><input type="checkbox" id="lane-parcel" /> Parcel OK</label>
+        <label style="display:flex;align-items:center;gap:5px;"><input type="checkbox" id="lane-pets" /> Pets OK</label>
+        <label style="display:flex;align-items:center;gap:5px;"><input type="checkbox" id="lane-to-hive" /> Also post to Hive</label>
+      </div>
+      <div>
+        <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Lane photo (optional, auto-cropped square)</label>
+        <input type="file" id="lane-photo-input" accept="image/*" class="form-input" onchange="previewSquarePhoto(event, 'lane-photo-preview')" />
+        <img id="lane-photo-preview" class="media-preview" alt="Lane photo preview" />
+      </div>
       <button type="submit" class="btn-primary-grad" style="justify-content:center;padding:0.7rem;">Publish Lane</button>
     </form>
   </div>
@@ -1256,7 +1412,33 @@
     <form class="card-body" style="display:grid;gap:0.75rem;" onsubmit="submitNewPost(event)">
       <input type="text" id="post-title" class="form-input" placeholder="Headline (e.g. Silk Board clear!)" required />
       <textarea id="post-body" class="form-input" rows="3" placeholder="Share an update with nearby commuters..." required></textarea>
-      <input type="text" id="post-tag" class="form-input" placeholder="Tag (e.g. Traffic, Meetup, Alert)" value="Community" />
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <select id="post-tag" class="form-input">
+          <option>Community</option>
+          <option>Traffic</option>
+          <option>Meetup</option>
+          <option>Alert</option>
+          <option>Lost &amp; Found</option>
+          <option>Market</option>
+          <option>Help</option>
+        </select>
+        <select id="post-expiry" class="form-input">
+          <option value="0">Never expires</option>
+          <option value="1">Expires in 1 hour</option>
+          <option value="6">Expires in 6 hours</option>
+          <option value="24">Expires in 24 hours</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Photo (optional, auto-cropped square)</label>
+        <input type="file" id="post-photo-input" accept="image/*" class="form-input" onchange="previewSquarePhoto(event, 'post-photo-preview')" />
+        <img id="post-photo-preview" class="media-preview" alt="Post photo preview" />
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px 16px;font-size:0.78rem;color:var(--muted);">
+        <label style="display:flex;align-items:center;gap:5px;"><input type="checkbox" id="post-allow-comments" checked /> Allow comments</label>
+        <label style="display:flex;align-items:center;gap:5px;"><input type="checkbox" id="post-attach-location" checked /> Attach my location</label>
+        <label style="display:flex;align-items:center;gap:5px;"><input type="checkbox" id="post-anon" /> Post anonymously</label>
+      </div>
       <button type="submit" class="btn-primary-grad" style="justify-content:center;padding:0.7rem;">Publish Post</button>
     </form>
   </div>
@@ -1316,10 +1498,15 @@
         Ask me about Hyderabad routes, TGSRTC buses, or nearby stops!
       </div>
       <form style="display:flex;gap:8px;" onsubmit="askRaginaSubmit(event)">
-        <button type="button" class="btn-outline" onclick="startVoiceToText('ai-prompt-input')" title="Speak"><i class="bi bi-mic"></i></button>
         <input type="text" id="ai-prompt-input" class="form-input" placeholder="e.g. Best way from Ameerpet to HITEC City?" required />
         <button type="submit" class="btn-primary-grad"><i class="bi bi-send-fill"></i></button>
       </form>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn-outline" style="font-size:0.72rem;padding:3px 9px;" onclick="askRaginaQuick('How to go to LB Nagar?')">LB Nagar</button>
+        <button type="button" class="btn-outline" style="font-size:0.72rem;padding:3px 9px;" onclick="askRaginaQuick('Which TGSRTC bus goes to Secunderabad?')">TGSRTC bus</button>
+        <button type="button" class="btn-outline" style="font-size:0.72rem;padding:3px 9px;" onclick="askRaginaQuick('Nearest metro station to HITEC City?')">Metro</button>
+        <button type="button" class="btn-outline" style="font-size:0.72rem;padding:3px 9px;" onclick="askRaginaQuick('Cheap food near Charminar?')">Food</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1333,7 +1520,8 @@
     </div>
     <form class="card-body" style="display:grid;gap:0.75rem;" onsubmit="submitMapSnap(event)">
       <p style="font-size:0.78rem;color:var(--muted);">Pins your photo publicly at your live GPS location (like Snap Map) for nearby riders in Hyderabad.</p>
-      <input type="file" id="snap-file-input" accept="image/*" capture="environment" class="form-input" required />
+      <input type="file" id="snap-file-input" accept="image/*" class="form-input" onchange="previewSquarePhoto(event, 'snap-photo-preview')" required />
+      <img id="snap-photo-preview" class="media-preview" alt="Snap photo preview" />
       <select id="snap-category" class="form-input">
         <option value="Traffic">🚦 Traffic</option>
         <option value="Pothole">🕳️ Pothole / Road</option>
@@ -1370,17 +1558,62 @@
   </div>
 </div>
 
-<!-- ===== DEBUG CONSOLE DRAWER (Symplyve Style) ===== -->
-<div id="debug-console" class="debug-console">
-  <div class="debug-header">
-    <span style="font-weight:700;"><i class="bi bi-terminal-fill text-info"></i> GullyRadar Diagnostics</span>
-    <div style="display:flex;gap:8px;">
-      <button class="btn-outline" style="padding:2px 8px;font-size:0.72rem;background:#334155;color:#fff;border-color:#475569;" onclick="copyLogs()">Copy</button>
-      <button class="btn-outline" style="padding:2px 8px;font-size:0.72rem;background:#334155;color:#fff;border-color:#475569;" onclick="clearLogs()">Clear</button>
-      <button class="btn-outline" style="padding:2px 8px;font-size:0.72rem;background:#334155;color:#fff;border-color:#475569;" onclick="toggleDebug()">Close</button>
+<!-- ===== BUS NUMBER TRACKER MODAL ===== -->
+<div id="bus-modal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="card-header">
+      <h4><i class="bi bi-bus-front text-primary"></i> Track a Bus Number</h4>
+      <button class="btn-icon" onclick="closeModal('bus-modal')"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="card-body" style="display:grid;gap:0.75rem;">
+      <p style="font-size:0.8rem;color:var(--muted);">Add TGSRTC bus numbers like <strong>8</strong>, <strong>8A</strong> or <strong>216</strong>. Matching active buses get a golden highlight on the map.</p>
+      <form style="display:flex;gap:8px;" onsubmit="addBusNumber(event)">
+        <input type="text" id="bus-number-input" class="form-input" placeholder="Bus no. e.g. 8" maxlength="8" required />
+        <button type="submit" class="btn-primary-grad"><i class="bi bi-plus-lg"></i></button>
+      </form>
+      <div id="bus-number-list" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+      <div id="bus-match-status" style="font-size:0.78rem;color:var(--muted);"></div>
+      <button class="btn-outline" style="justify-content:center;" onclick="closeModal('bus-modal');toggleRtcBuses()">
+        <i class="bi bi-bus-front"></i> Show active RTC buses
+      </button>
     </div>
   </div>
-  <div id="debug-body" class="debug-body"></div>
+</div>
+
+<!-- ===== IMAGE LIGHTBOX ===== -->
+<div id="lightbox-modal" class="modal-backdrop" onclick="if(event.target===this)closeModal('lightbox-modal')">
+  <div class="modal-box lightbox-box" style="background:transparent;border:none;box-shadow:none;">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px;">
+      <button class="btn-icon" style="background:rgba(15,23,42,.7);color:#fff;" onclick="closeModal('lightbox-modal')"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <img id="lightbox-img" src="" alt="Photo" />
+    <p id="lightbox-caption" style="color:#fff;text-align:center;font-size:0.82rem;margin-top:8px;text-shadow:0 1px 4px #000;"></p>
+  </div>
+</div>
+
+<!-- ===== RIDER PROFILE CARD ===== -->
+<div id="rider-modal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:380px;">
+    <div class="card-header">
+      <h4><i class="bi bi-person-badge"></i> Rider Details</h4>
+      <button class="btn-icon" onclick="closeModal('rider-modal')"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="card-body" id="rider-card-body"></div>
+  </div>
+</div>
+
+<!-- ===== NOTIFICATIONS ===== -->
+<div id="notif-modal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:400px;">
+    <div class="card-header">
+      <h4><i class="bi bi-bell"></i> Notifications</h4>
+      <button class="btn-icon" onclick="closeModal('notif-modal')"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="card-body" style="max-height:60vh;overflow-y:auto;">
+      <div id="notif-list"></div>
+      <button class="btn-outline" style="width:100%;justify-content:center;margin-top:10px;" onclick="clearNotifications()">Clear all</button>
+    </div>
+  </div>
 </div>
 
 <!-- ===== TOAST CONTAINER ===== -->
@@ -1395,14 +1628,6 @@
     const time = new Date().toLocaleTimeString();
     logs.unshift({ time, msg, level });
     if (logs.length > 120) logs.pop();
-    const body = document.getElementById('debug-body');
-    if (body) {
-      const div = document.createElement('div');
-      div.className = `log-line ${level}`;
-      div.innerHTML = `<span class="log-time">[${time}]</span><span class="log-msg"></span>`;
-      div.querySelector('.log-msg').textContent = msg;
-      body.prepend(div);
-    }
     console[level === 'error' ? 'error' : level === 'warn' ? 'warn' : 'log'](`[GullyRadar] ${msg}`);
   }
   let lastErrKey = '';
@@ -1417,13 +1642,6 @@
     logEvent(`JS Error: ${m} (${s || 'inline'}:${l})`, 'error');
     return true;
   };
-  function toggleDebug() { document.getElementById('debug-console').classList.toggle('open'); }
-  function clearLogs() { logs.length = 0; document.getElementById('debug-body').innerHTML = ''; }
-  function copyLogs() {
-    const txt = logs.map(l => `[${l.time}] [${l.level}] ${l.msg}`).join('\n');
-    navigator.clipboard?.writeText(txt).then(() => showToast('Logs copied to clipboard'));
-  }
-
   function esc(s) {
     return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
@@ -1437,14 +1655,188 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  function showToast(msg, borderColor = 'var(--primary)') {
+  const TOAST_ICONS = { success: 'bi-check-circle-fill', error: 'bi-exclamation-octagon-fill', warn: 'bi-exclamation-triangle-fill', info: 'bi-info-circle-fill' };
+  const TOAST_COLORS = { success: 'var(--success)', error: 'var(--danger)', warn: 'var(--warning)', info: 'var(--primary)' };
+
+  function showToast(msg, typeOrColor = 'info') {
     const c = document.getElementById('toast-container');
+    const type = ['success', 'error', 'warn', 'info'].includes(typeOrColor) ? typeOrColor : 'info';
+    const color = String(typeOrColor).startsWith('var(') ? typeOrColor : TOAST_COLORS[type];
     const t = document.createElement('div');
     t.className = 'custom-toast';
-    t.style.borderLeftColor = borderColor;
-    t.textContent = msg;
+    t.style.borderLeftColor = color;
+    t.innerHTML = `<i class="bi ${TOAST_ICONS[type]}" style="color:${color}"></i><span></span>`;
+    t.querySelector('span').textContent = msg;
     c.appendChild(t);
+    while (c.children.length > 4) c.firstElementChild.remove();
     setTimeout(() => t.remove(), 3200);
+  }
+
+  /** Persistent toast with a progress bar, for uploads and submissions. */
+  function showProgress(label) {
+    const c = document.getElementById('toast-container');
+    const t = document.createElement('div');
+    t.className = 'custom-toast progress-toast';
+    t.style.borderLeftColor = 'var(--primary)';
+    t.innerHTML = `
+      <div style="display:flex;align-items:center;gap:8px;font-weight:600;">
+        <i class="bi bi-arrow-repeat" style="animation: grSpin 1s linear infinite; display:inline-block;"></i>
+        <span class="progress-text"></span>
+      </div>
+      <div class="progress-track"><div class="progress-fill"></div></div>
+      <div class="progress-label"><span class="progress-pct">0%</span><span class="progress-note"></span></div>`;
+    t.querySelector('.progress-text').textContent = label;
+    c.appendChild(t);
+    const fill = t.querySelector('.progress-fill');
+    const pct = t.querySelector('.progress-pct');
+    const note = t.querySelector('.progress-note');
+    let value = 0;
+    return {
+      update(next, text = '') {
+        value = Math.max(value, Math.min(100, Math.round(Number(next) || 0)));
+        fill.style.width = value + '%';
+        pct.textContent = value + '%';
+        if (text) note.textContent = text;
+      },
+      done(msg) {
+        value = 100;
+        fill.style.width = '100%';
+        pct.textContent = '100%';
+        t.querySelector('i').className = 'bi bi-check-circle-fill';
+        t.style.borderLeftColor = 'var(--success)';
+        setTimeout(() => t.remove(), 1400);
+        if (msg) showToast(msg, 'success');
+      },
+      fail(msg) {
+        t.querySelector('i').className = 'bi bi-x-circle-fill';
+        t.style.borderLeftColor = 'var(--danger)';
+        note.textContent = msg || 'Failed';
+        setTimeout(() => t.remove(), 2400);
+      }
+    };
+  }
+
+  /* ---------- Notifications ---------- */
+  let notifications = JSON.parse(localStorage.getItem('gr_notifications') || '[]');
+
+  function pushNotification(text, icon = 'bi-bell', level = 'info') {
+    notifications.unshift({
+      id: 'n-' + Date.now() + Math.random().toString(16).slice(2, 5),
+      text, icon, level,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    });
+    notifications = notifications.slice(0, 30);
+    localStorage.setItem('gr_notifications', JSON.stringify(notifications));
+    renderNotifications();
+  }
+
+  function renderNotifications() {
+    const dot = document.getElementById('notif-dot');
+    if (dot) dot.classList.toggle('hidden', notifications.length === 0);
+    const list = document.getElementById('notif-list');
+    if (!list) return;
+    list.innerHTML = notifications.length
+      ? notifications.map(n => `
+        <div class="notif-item">
+          <div class="notif-icon"><i class="bi ${esc(n.icon)}"></i></div>
+          <div style="flex:1;">
+            <div>${esc(n.text)}</div>
+            <div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">${esc(n.time)}</div>
+          </div>
+        </div>`).join('')
+      : `<div style="text-align:center;color:var(--muted);padding:1rem;font-size:0.82rem;">Nothing yet. Activity will show up here.</div>`;
+  }
+
+  function openNotifications() { renderNotifications(); openModal('notif-modal'); }
+  function clearNotifications() {
+    notifications = [];
+    localStorage.setItem('gr_notifications', '[]');
+    renderNotifications();
+  }
+
+  /* ---------- Photos, avatars & lightbox ---------- */
+  function openLightbox(src, caption = '') {
+    if (!src) return;
+    document.getElementById('lightbox-img').src = src;
+    document.getElementById('lightbox-caption').textContent = caption;
+    openModal('lightbox-modal');
+  }
+
+  const AVATAR_SIZES = { sm: 22, '': 28, lg: 44, xl: 72 };
+
+  function avatarHtml(name, photo = '', size = '') {
+    const px = AVATAR_SIZES[size] ?? 28;
+    if (photo) return `<img class="avatar-img ${size}" src="${esc(photo)}" alt="${esc(name)}" />`;
+    const initials = String(name || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    return `<div class="user-avatar" style="width:${px}px;height:${px}px;font-size:${Math.max(10, Math.round(px * 0.34))}px;">${esc(initials)}</div>`;
+  }
+
+  /** Center-crops any image to a square JPEG – used for Hive posts, lanes and profile photos. */
+  function cropSquareImage(file, size = 512, quality = 0.82) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read image'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid image file'));
+        img.onload = () => {
+          const side = Math.min(img.width, img.height);
+          const sx = (img.width - side) / 2;
+          const sy = (img.height - side) / 2;
+          const cv = document.createElement('canvas');
+          cv.width = size;
+          cv.height = size;
+          const ctx = cv.getContext('2d');
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+          resolve(cv.toDataURL('image/jpeg', quality));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function previewSquarePhoto(event, previewId) {
+    const file = event.target.files?.[0];
+    const img = document.getElementById(previewId);
+    if (!img) return;
+    if (!file) {
+      img.classList.remove('show');
+      img.src = '';
+      return;
+    }
+    try {
+      img.src = await cropSquareImage(file, 320, 0.8);
+      img.classList.add('show');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  /* ---------- Google Drive image upload via apps-script/Code.gs ---------- */
+  function appsScriptUrl() { return (localStorage.getItem('gr_apps_url') || '').trim(); }
+  function appsScriptKey() { return (localStorage.getItem('gr_apps_key') || '').trim(); }
+
+  async function uploadImageToDrive(dataUrl, fileName = `gullyradar-${Date.now()}.jpg`) {
+    const url = appsScriptUrl();
+    if (!url) return { url: dataUrl, local: true };
+    const base64 = String(dataUrl).split(',')[1] || '';
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'uploadImage',
+        apiKey: appsScriptKey(),
+        fileName,
+        mimeType: 'image/jpeg',
+        data: base64
+      })
+    });
+    if (!res.ok) throw new Error(`Upload failed (${res.status})`);
+    const data = await res.json();
+    if (!data.imageUrl) throw new Error(data.error || 'Drive upload failed');
+    return { url: data.imageUrl, local: false, fileId: data.fileId };
   }
 
   /* =========================================================================
@@ -1452,7 +1844,7 @@
      ========================================================================= */
   const state = {
     authUser: JSON.parse(localStorage.getItem('gr_session') || 'null'),
-    profile: JSON.parse(localStorage.getItem('gr_profile') || '{"name":"Rider","vehicle":"TS-09-GR-2026","upi":"","sosPhone":""}'),
+    profile: JSON.parse(localStorage.getItem('gr_profile') || '{"name":"Rider","vehicle":"TS-09-GR-2026","upi":"","sosPhone":"","photo":"","bio":"","phone":""}'),
     theme: localStorage.getItem('gr_theme') || 'light',
     mapTheme: localStorage.getItem('gr_map_theme') || 'bright',
     ghost: localStorage.getItem('gr_ghost') === 'true',
@@ -1463,12 +1855,31 @@
     showNearbyPois: false,
     showSnaps: true,
     busOccVotes: JSON.parse(localStorage.getItem('gr_bus_occ') || '{}'),
+    myBuses: JSON.parse(localStorage.getItem('gr_my_buses') || '[]'),
+    chatPeer: '',
     meter: { open: false, running: false, rate: 12, km: 0, secs: 0, startAt: null, lastCoords: null, timer: null },
     snaps: JSON.parse(localStorage.getItem('gr_snaps') || '[]'),
     lanes: JSON.parse(localStorage.getItem('gr_lanes') || '[]'),
     posts: JSON.parse(localStorage.getItem('gr_posts') || '[]'),
     messages: JSON.parse(localStorage.getItem('gr_messages') || '[]')
   };
+
+  // Forward-compatible defaults for profiles and posts saved by older versions.
+  state.profile = { name: 'Rider', vehicle: 'TS-09-GR-2026', upi: '', sosPhone: '', photo: '', bio: '', phone: '', ...state.profile };
+  state.posts = state.posts.map(normalizePost);
+  state.lanes = state.lanes.map(l => ({ ...l, photo: l.photo || '', notes: l.notes || '', tags: Array.isArray(l.tags) ? l.tags : [] }));
+  state.myBuses = (state.myBuses || []).map(n => String(n).replace(/[^\w-]/g, '')).filter(Boolean);
+
+  function normalizePost(p) {
+    return {
+      ...p,
+      likes: Number(p.likes || 0),
+      likedBy: Array.isArray(p.likedBy) ? p.likedBy : [],
+      comments: Array.isArray(p.comments) ? p.comments : [],
+      allowComments: p.allowComments !== false,
+      img: p.img || p.mediaUrl || '',
+    };
+  }
 
   /* =========================================================================
      3. THEME & NAVIGATION
@@ -1593,8 +2004,9 @@
         <div style="min-width:170px;font-family:Inter,sans-serif;">
           <strong>${esc(lane.vehicle)} ${esc(lane.driver)}</strong><br/>
           <span style="font-size:12px;color:#475569;">${esc(lane.route)}</span><br/>
+          ${lane.photo ? `<img src="${esc(lane.photo)}" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px;margin-top:6px;cursor:zoom-in;" onclick="openLaneImage('${safeId(lane.id)}')" />` : ''}
           <div style="margin-top:6px;display:flex;gap:6px;">
-            <button onclick="trackLane('${esc(lane.id)}')" style="background:#2563eb;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer;">Track Route</button>
+            <button onclick="trackLane('${safeId(lane.id)}')" style="background:#2563eb;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer;">Track Route</button>
           </div>
         </div>
       `);
@@ -1659,10 +2071,20 @@
 
       rtcBusMarkers.forEach(m => map.removeLayer(m));
       rtcBusMarkers = [];
+      let matchedCount = 0;
 
       activeBuses.forEach(b => {
         const reg = String(b.bus || 'BUS');
         const route = String(b.route || 'RTC');
+        const matched = state.myBuses.some(n => busRouteMatches(route, n));
+        if (matched) {
+          matchedCount++;
+          if (!notifiedBuses.has(route)) {
+            notifiedBuses.add(route);
+            pushNotification(`Bus ${route} is active nearby`, 'bi-bus-front');
+            showToast(`🚌 Bus ${route} found nearby`, 'success');
+          }
+        }
         const occ = state.busOccVotes[reg] || 'none';
         const color = OCC_COLORS[occ] || OCC_COLORS.none;
         const deg = b.bearing != null ? Math.round(Number(b.bearing)) : 0;
@@ -1672,9 +2094,9 @@
 
         const icon = L.divIcon({
           className: '',
-          html: `<div class="bus-pin">
+          html: `<div class="bus-pin${matched ? ' tracked' : ''}">
             <span class="bus-pin-veh${moving ? ' moving' : ''}" style="color:${color};transform:rotate(${deg}deg);">${TOP_BUS_SVG}</span>
-            <span class="bus-pin-no">${esc(route)}</span>
+            <span class="bus-pin-no">${esc(route)}${matched ? ' ★' : ''}</span>
           </div>`,
           iconSize: [44, 48],
           iconAnchor: [22, 24]
@@ -1697,6 +2119,12 @@
       });
 
       document.getElementById('coords-pill').textContent = `${state.coords.lat.toFixed(5)}, ${state.coords.lng.toFixed(5)} · ${activeBuses.length} active RTC`;
+      const matchStatus = document.getElementById('bus-match-status');
+      if (matchStatus) {
+        matchStatus.textContent = state.myBuses.length
+          ? `${matchedCount} bus(es) matching ${state.myBuses.join(', ')} nearby`
+          : 'No bus numbers added yet.';
+      }
       logEvent(`RTC buses synced: ${activeBuses.length} active (${raw.length - activeBuses.length} sleeping hidden)`, 'success');
     } catch (e) {
       logEvent(`RTC bus fetch error: ${e.message}`, 'warn');
@@ -1708,6 +2136,54 @@
     localStorage.setItem('gr_bus_occ', JSON.stringify(state.busOccVotes));
     showToast(`Marked ${reg}: ${occ}`);
     fetchActiveRtcBuses();
+  }
+
+  /* ---------- Bus number tracker ---------- */
+  const notifiedBuses = new Set();
+
+  function busRouteMatches(route, number) {
+    const r = String(route || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const n = String(number || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    return Boolean(n) && (r === n || r.startsWith(n));
+  }
+
+  function openBusModal() {
+    renderBusNumbers();
+    openModal('bus-modal');
+  }
+
+  function addBusNumber(e) {
+    e.preventDefault();
+    const input = document.getElementById('bus-number-input');
+    const value = input.value.trim().toUpperCase().replace(/[^\w-]/g, '');
+    if (!value) return;
+    if (!state.myBuses.includes(value)) state.myBuses.push(value);
+    state.myBuses = state.myBuses.slice(0, 12);
+    localStorage.setItem('gr_my_buses', JSON.stringify(state.myBuses));
+    input.value = '';
+    renderBusNumbers();
+    pushNotification(`You are tracking bus ${value}`, 'bi-bus-front');
+    showToast(`Tracking bus ${value} ✓`, 'success');
+    if (!state.showRtcBuses) toggleRtcBuses();
+    else fetchActiveRtcBuses();
+  }
+
+  function removeBusNumber(number) {
+    state.myBuses = state.myBuses.filter(n => n !== number);
+    localStorage.setItem('gr_my_buses', JSON.stringify(state.myBuses));
+    notifiedBuses.delete(number);
+    renderBusNumbers();
+    fetchActiveRtcBuses();
+  }
+
+  function renderBusNumbers() {
+    const list = document.getElementById('bus-number-list');
+    if (!list) return;
+    list.innerHTML = state.myBuses.length
+      ? state.myBuses.map(n => `<span class="bus-number-chip">🚌 ${esc(n)}<button onclick="removeBusNumber('${safeId(n)}')" title="Stop tracking"><i class="bi bi-x-lg"></i></button></span>`).join('')
+      : '<span style="font-size:0.78rem;color:var(--muted);">No bus numbers added yet.</span>';
+    const status = document.getElementById('bus-match-status');
+    if (status) status.textContent = state.myBuses.length ? 'Matching buses are highlighted on the map.' : '';
   }
 
   /* =========================================================================
@@ -1800,8 +2276,11 @@
     const btn = document.getElementById('snap-submit-btn');
     btn.disabled = true;
     btn.textContent = 'Pinning...';
+    const progress = showProgress('Pinning snap');
     try {
+      progress.update(30, 'Compressing photo…');
       const dataUrl = await compressSnapImage(file);
+      progress.update(70, 'Saving snap…');
       const snap = {
         id: 'snap-' + Date.now(),
         author: state.profile.name,
@@ -1823,9 +2302,12 @@
       activeConns.forEach(c => { if (c.open) c.send({ type: 'gr-sync-snap', snap }); });
       closeModal('snap-modal');
       e.target.reset();
-      showToast('Snap pinned on map 📸');
+      document.getElementById('snap-photo-preview')?.classList.remove('show');
+      progress.done('Snap pinned on map 📸');
+      pushNotification('Your photo snap is on the map', 'bi-camera-fill');
       logEvent(`Pinned map snap (${snap.category}) at ${snap.lat.toFixed(4)}, ${snap.lng.toFixed(4)}`, 'success');
     } catch (err) {
+      progress.fail(err.message);
       showToast(err.message, 'var(--danger)');
     } finally {
       btn.disabled = false;
@@ -1892,6 +2374,7 @@
       });
       m = L.marker([la, lo], { icon, zIndexOffset: 800 }).addTo(map);
       peerMarkers.set(peerId, m);
+      pushNotification(`${name || 'A peer'} appeared nearby`, 'bi-people');
     } else {
       m.setLatLng([la, lo]);
     }
@@ -1903,16 +2386,12 @@
   let geoWatchId = null;
 
   function requestGPS(manualRetry = false) {
-    if (state.ghost) {
-      setGpsBadge('Ghost Mode', 'error');
-      return;
-    }
     if (!navigator.geolocation) {
       handleGeoDenied('Geolocation not supported');
       return;
     }
     if (geoWatchId) navigator.geolocation.clearWatch(geoWatchId);
-    setGpsBadge('Locating…', '');
+    setGpsBadge(state.ghost ? 'Ghost · locating…' : 'Locating…', '');
 
     geoWatchId = navigator.geolocation.watchPosition(
       (pos) => {
@@ -1956,7 +2435,7 @@
     }
 
     state.coords = { lat, lng, accuracy: acc, source };
-    if (source === 'gps') setGpsBadge(`GPS ±${Math.round(acc)}m`, 'active');
+    if (source === 'gps') setGpsBadge(state.ghost ? `Ghost · ±${Math.round(acc)}m` : `GPS ±${Math.round(acc)}m`, 'active');
     else if (source === 'manual') setGpsBadge('Pinned', 'active');
 
     document.getElementById('coords-pill').textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)} · ${source.toUpperCase()}`;
@@ -2148,11 +2627,15 @@
 
     grid.innerHTML = state.lanes.map(l => {
       const pct = Math.min(100, Math.round(((l.maxSeats - l.seats) / Math.max(1, l.maxSeats)) * 100));
+      const tags = (l.tags || []).map(t => `<span class="pill-badge" style="font-size:.68rem;">${esc(t)}</span>`).join(' ');
+      const photo = l.photo
+        ? `<div class="post-media" style="max-height:160px;" onclick="openLaneImage('${safeId(l.id)}')"><img src="${esc(l.photo)}" alt="Lane photo" loading="lazy" style="max-height:160px;" /></div>`
+        : '';
       return `
         <div class="lane-card">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <div style="width:40px;height:40px;border-radius:12px;background:var(--primary-light);display:grid;place-items:center;font-size:1.3rem;">${esc(l.vehicle)}</div>
+            <div style="display:flex;align-items:center;gap:10px;cursor:pointer;" onclick="openLaneAuthor('${safeId(l.id)}')">
+              ${avatarHtml(l.driver, l.driverPhoto || '', 'lg')}
               <div>
                 <div style="font-weight:700;font-size:0.92rem;">${esc(l.driver)}</div>
                 <div style="font-size:0.72rem;color:var(--muted);">${esc(l.plate || 'Community')} · ${esc(l.time)}</div>
@@ -2161,6 +2644,9 @@
             <span class="pill-badge emerald">${l.fare > 0 ? '₹' + Number(l.fare) : 'Free'}</span>
           </div>
           <div style="font-weight:600;font-size:0.88rem;">${esc(l.route)}</div>
+          ${l.notes ? `<div style="font-size:0.78rem;color:var(--muted);">${esc(l.notes)}</div>` : ''}
+          ${tags ? `<div style="display:flex;gap:5px;flex-wrap:wrap;">${tags}</div>` : ''}
+          ${photo}
           <div>
             <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--muted);margin-bottom:4px;">
               <span>${Number(l.seats)} seats available</span><span>${pct}% full</span>
@@ -2168,97 +2654,409 @@
             <div class="occupancy-bar"><div class="occupancy-fill" style="width:${pct}%"></div></div>
           </div>
           <div style="display:flex;gap:8px;margin-top:4px;">
-            <button class="btn-primary-grad" style="flex:1;justify-content:center;" onclick="trackLane('${esc(l.id)}')"><i class="bi bi-cursor-fill"></i> Track</button>
-            <button class="btn-outline" onclick="switchTab('chat')"><i class="bi bi-chat-dots"></i> Chat</button>
+            <button class="btn-primary-grad" style="flex:1;justify-content:center;" onclick="trackLane('${safeId(l.id)}')"><i class="bi bi-cursor-fill"></i> Track</button>
+            <button class="btn-outline" onclick="chatWithLane('${safeId(l.id)}')"><i class="bi bi-chat-dots"></i> Chat</button>
+            ${l.mine ? `<button class="btn-outline" style="color:var(--danger);" onclick="deleteLane('${safeId(l.id)}')" title="Delete lane"><i class="bi bi-trash"></i></button>` : ''}
           </div>
         </div>
       `;
     }).join('');
   }
 
-  function submitNewLane(e) {
+  async function submitNewLane(e) {
     e.preventDefault();
-    const lane = {
-      id: 'lane-' + Date.now(),
-      driver: state.profile.name,
-      plate: state.profile.vehicle,
-      vehicle: document.getElementById('lane-vehicle').value,
-      route: document.getElementById('lane-route').value.trim(),
-      seats: Number(document.getElementById('lane-seats').value),
-      maxSeats: Number(document.getElementById('lane-seats').value),
-      time: document.getElementById('lane-time').value.trim(),
-      fare: Number(document.getElementById('lane-fare').value),
-      lat: state.coords.lat + (Math.random() - 0.5) * 0.008,
-      lng: state.coords.lng + (Math.random() - 0.5) * 0.008,
-      live: true,
-      mine: true
-    };
-    state.lanes.unshift(lane);
-    localStorage.setItem('gr_lanes', JSON.stringify(state.lanes));
+    const progress = showProgress('Publishing lane');
+    try {
+      const file = document.getElementById('lane-photo-input').files?.[0];
+      let photo = '';
+      if (file) {
+        progress.update(20, 'Cropping square photo…');
+        const dataUrl = await cropSquareImage(file, 512, 0.82);
+        progress.update(55, 'Uploading photo…');
+        const uploaded = await uploadImageToDrive(dataUrl, `lane-${Date.now()}.jpg`);
+        photo = uploaded.url;
+      }
+      progress.update(75, 'Saving lane…');
+      const tags = [];
+      if (document.getElementById('lane-ac').checked) tags.push('AC');
+      if (document.getElementById('lane-ladies').checked) tags.push('Ladies only');
+      if (document.getElementById('lane-parcel').checked) tags.push('Parcel OK');
+      if (document.getElementById('lane-pets').checked) tags.push('Pets OK');
+
+      const lane = {
+        id: 'lane-' + Date.now(),
+        driver: state.profile.name,
+        driverPhoto: state.profile.photo,
+        plate: state.profile.vehicle,
+        vehicle: document.getElementById('lane-vehicle').value,
+        route: document.getElementById('lane-route').value.trim(),
+        seats: Number(document.getElementById('lane-seats').value),
+        maxSeats: Number(document.getElementById('lane-seats').value),
+        time: document.getElementById('lane-time').value.trim(),
+        fare: Number(document.getElementById('lane-fare').value),
+        notes: document.getElementById('lane-notes').value.trim(),
+        tags,
+        photo,
+        lat: state.coords.lat + (Math.random() - 0.5) * 0.008,
+        lng: state.coords.lng + (Math.random() - 0.5) * 0.008,
+        live: true,
+        mine: true
+      };
+
+      state.lanes.unshift(lane);
+      persistLanes();
+
+      if (document.getElementById('lane-to-hive').checked) {
+        const post = makePost({
+          title: `🚕 Lane: ${lane.route}`,
+          body: `${lane.vehicle} · ${lane.seats} seats · ${lane.fare > 0 ? '₹' + lane.fare : 'Free'} · ${lane.time}${lane.notes ? '\n' + lane.notes : ''}`,
+          tag: 'Meetup',
+          img: lane.photo
+        });
+        state.posts.unshift(post);
+        persistPosts();
+        activeConns.forEach(c => { if (c.open) c.send({ type: 'gr-sync-post', post }); });
+        pushToBackend('post_hive', post);
+      }
+
+      renderLanes();
+      renderMapMarkers();
+      renderHive();
+      closeModal('lane-modal');
+      document.querySelector('#lane-modal form')?.reset();
+      document.getElementById('lane-photo-preview').classList.remove('show');
+      progress.done('Lane published ✓');
+      pushNotification('Your lane is live', 'bi-signpost-split');
+      pushToBackend('post_lane', lane);
+    } catch (err) {
+      progress.fail(err.message);
+      showToast(err.message, 'error');
+    }
+  }
+
+  function persistLanes() {
+    try { localStorage.setItem('gr_lanes', JSON.stringify(state.lanes)); }
+    catch { showToast('Storage full – lane saved for this session only', 'warn'); }
+  }
+
+  function persistPosts() {
+    try { localStorage.setItem('gr_posts', JSON.stringify(state.posts)); }
+    catch { showToast('Storage full – post saved for this session only', 'warn'); }
+  }
+
+  function deleteLane(id) {
+    const lane = state.lanes.find(l => l.id === id);
+    if (!lane || !lane.mine) { showToast('You can only delete your own lane', 'warn'); return; }
+    if (!confirm('Delete this lane?')) return;
+    state.lanes = state.lanes.filter(l => l.id !== id);
+    persistLanes();
     renderLanes();
     renderMapMarkers();
-    closeModal('lane-modal');
-    showToast('Lane published ✓');
-    pushToBackend('post_lane', lane);
+    showToast('Lane deleted', 'success');
+  }
+
+  function chatWithLane(id) {
+    const lane = state.lanes.find(l => l.id === id);
+    if (!lane) return;
+    switchTab('chat');
+    if (lane.peerId) {
+      document.getElementById('target-peer-input').value = lane.peerId;
+      connectToPeer();
+    } else {
+      showToast(`Open Peer Chat to message ${lane.driver}`);
+    }
+  }
+
+  function openLaneAuthor(id) {
+    const lane = state.lanes.find(l => l.id === id);
+    if (lane) openRiderCard(lane.driver, lane.driverPhoto || '');
+  }
+
+  function openLaneImage(id) {
+    const lane = state.lanes.find(l => l.id === id);
+    if (lane?.photo) openLightbox(lane.photo, lane.route);
+  }
+
+  function safeId(id) { return String(id ?? '').replace(/[^\w-]/g, ''); }
+
+  function storyDrivers() {
+    return Array.from(new Set([state.profile.name, ...state.lanes.map(l => l.driver)])).filter(Boolean).slice(0, 8);
+  }
+
+  function openStory(i) {
+    const name = storyDrivers()[i];
+    if (name) openRiderCard(name, name === state.profile.name ? state.profile.photo : '');
   }
 
   function renderHive() {
-    const drivers = Array.from(new Set([state.profile.name, ...state.lanes.map(l => l.driver)])).filter(Boolean).slice(0, 8);
-    document.getElementById('hive-stories').innerHTML = drivers.map(s => `
-      <div class="story-item" onclick="showToast('${esc(s)} is active')">
-        <div class="story-ring"><div class="story-inner">${esc(s.substring(0, 2).toUpperCase())}</div></div>
-        <span class="story-name">${esc(s)}</span>
-      </div>
-    `).join('');
+    const storiesEl = document.getElementById('hive-stories');
+    if (storiesEl) {
+      storiesEl.innerHTML = storyDrivers().map((s, i) => `
+        <div class="story-item" onclick="openStory(${i})">
+          <div class="story-ring"><div class="story-inner" style="overflow:hidden;">${avatarHtml(s, s === state.profile.name ? state.profile.photo : '', 'lg')}</div></div>
+          <span class="story-name">${esc(s)}</span>
+        </div>
+      `).join('');
+    }
 
-    if (!state.posts.length) {
-      document.getElementById('hive-posts').innerHTML = `<div class="card"><div class="card-body" style="text-align:center;color:var(--muted);padding:2rem;">No Hyderabad updates posted yet. Tap <strong>New Post</strong> to share traffic or meetup info!</div></div>`;
+    const visible = state.posts.filter(p => !p.expiresAt || Number(p.expiresAt) > Date.now());
+    const container = document.getElementById('hive-posts');
+    if (!visible.length) {
+      container.innerHTML = `<div class="card"><div class="card-body" style="text-align:center;color:var(--muted);padding:2rem;">No Hyderabad updates posted yet. Tap <strong>New Post</strong> to share traffic, a meetup or a photo!</div></div>`;
       return;
     }
 
-    document.getElementById('hive-posts').innerHTML = state.posts.map(p => `
-      <div class="card">
-        <div class="card-body">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <strong style="font-size:0.88rem;">${esc(p.author)} <span style="color:var(--muted);font-weight:400;font-size:0.75rem;">· ${esc(p.time)}</span></strong>
-            <span class="pill-badge">${esc(p.tag)}</span>
+    container.innerHTML = visible.map(p => {
+      const liked = (p.likedBy || []).includes(state.profile.name);
+      const isMine = p.author === state.profile.name;
+      const img = p.img
+        ? `<div class="post-media" onclick="openPostImage('${safeId(p.id)}')"><img src="${esc(p.img)}" alt="Hive photo" loading="lazy" /></div>`
+        : '';
+      const loc = p.lat != null && p.lng != null
+        ? `<button class="action-btn" onclick="locatePost('${safeId(p.id)}')"><i class="bi bi-geo-alt"></i> On map</button>`
+        : '';
+      const exp = p.expiresAt
+        ? `<span class="pill-badge amber" style="font-size:.66rem;"><i class="bi bi-hourglass-split"></i> ${esc(new Date(Number(p.expiresAt)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</span>`
+        : '';
+      const comments = (p.comments || []).map(c => `
+        <div class="comment-row">
+          ${avatarHtml(c.author, c.photo || '', 'sm')}
+          <div class="comment-body">
+            <div style="font-weight:600;font-size:0.75rem;">${esc(c.author)} <span class="comment-meta">· ${esc(c.time)}</span></div>
+            <div>${esc(c.text)}</div>
           </div>
-          <h4 style="font-family:'Outfit',sans-serif;font-weight:700;margin-bottom:4px;">${esc(p.title)}</h4>
-          <p style="font-size:0.84rem;color:var(--muted);margin-bottom:10px;">${esc(p.body)}</p>
-          <button class="btn-outline" onclick="likePost('${esc(p.id)}')"><i class="bi bi-heart-fill" style="color:var(--danger);"></i> ${Number(p.likes || 0)}</button>
+          ${c.author === state.profile.name ? `<button class="comment-del" onclick="deleteComment('${safeId(p.id)}','${safeId(c.id)}')" title="Delete comment"><i class="bi bi-trash"></i></button>` : ''}
+        </div>`).join('');
+      const commentForm = p.allowComments === false
+        ? `<div style="font-size:0.75rem;color:var(--muted);">Comments are turned off for this post.</div>`
+        : `<form class="comment-input-row" onsubmit="addComment(event, '${safeId(p.id)}')">
+            <input class="form-input" placeholder="Write a comment..." maxlength="240" />
+            <button class="btn-primary-grad" type="submit"><i class="bi bi-send-fill"></i></button>
+          </form>`;
+
+      return `
+        <div class="card">
+          <div class="card-body">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;">
+              <div style="display:flex;align-items:center;gap:8px;cursor:pointer;" onclick="openPostAuthor('${safeId(p.id)}')">
+                ${avatarHtml(p.author, p.photo || '')}
+                <div>
+                  <strong style="font-size:0.88rem;">${esc(p.author)}</strong>
+                  <span style="color:var(--muted);font-weight:400;font-size:0.75rem;">· ${esc(p.time)}</span>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
+                <span class="pill-badge">${esc(p.tag)}</span>
+                ${exp}
+              </div>
+            </div>
+            <h4 style="font-family:'Outfit',sans-serif;font-weight:700;margin-bottom:4px;">${esc(p.title)}</h4>
+            <p style="font-size:0.84rem;color:var(--muted);white-space:pre-line;">${esc(p.body)}</p>
+            ${img}
+            <div class="post-actions">
+              <button class="action-btn ${liked ? 'liked' : ''}" onclick="likePost('${safeId(p.id)}')">
+                <i class="bi bi-heart${liked ? '-fill' : ''}"></i> ${Number(p.likes || 0)}
+              </button>
+              <button class="action-btn" onclick="toggleComments('${safeId(p.id)}')">
+                <i class="bi bi-chat"></i> ${(p.comments || []).length}
+              </button>
+              <button class="action-btn" onclick="sharePost('${safeId(p.id)}')"><i class="bi bi-share"></i> Share</button>
+              ${loc}
+              ${isMine ? `<button class="action-btn danger" onclick="deletePost('${safeId(p.id)}')"><i class="bi bi-trash"></i> Delete</button>` : ''}
+            </div>
+            <div class="comments-box ${p.showComments ? '' : 'hidden'}">
+              ${comments}
+              ${commentForm}
+            </div>
+          </div>
         </div>
-      </div>
-    `).join('');
+      `;
+    }).join('');
+  }
+
+  function makePost({ title, body, tag = 'Community', img = '', allowComments = true, lat = null, lng = null, anon = false, expiryHours = 0 }) {
+    return normalizePost({
+      id: 'p-' + Date.now() + '-' + Math.random().toString(16).slice(2, 6),
+      author: anon ? 'Anonymous' : state.profile.name,
+      photo: anon ? '' : state.profile.photo,
+      title, body, tag, img,
+      likes: 0, likedBy: [], comments: [],
+      allowComments, lat, lng,
+      time: 'Just now',
+      ts: Date.now(),
+      expiresAt: expiryHours ? Date.now() + expiryHours * 3600000 : 0
+    });
+  }
+
+  async function submitNewPost(e) {
+    e.preventDefault();
+    const progress = showProgress('Publishing post');
+    try {
+      const file = document.getElementById('post-photo-input').files?.[0];
+      let img = '';
+      if (file) {
+        progress.update(25, 'Cropping square photo…');
+        const dataUrl = await cropSquareImage(file, 512, 0.82);
+        progress.update(60, 'Uploading to Google Drive…');
+        img = (await uploadImageToDrive(dataUrl, `hive-${Date.now()}.jpg`)).url;
+      }
+      progress.update(85, 'Saving post…');
+      const attachLocation = document.getElementById('post-attach-location').checked;
+      const post = makePost({
+        title: document.getElementById('post-title').value.trim(),
+        body: document.getElementById('post-body').value.trim(),
+        tag: document.getElementById('post-tag').value,
+        img,
+        allowComments: document.getElementById('post-allow-comments').checked,
+        lat: attachLocation ? state.coords.lat : null,
+        lng: attachLocation ? state.coords.lng : null,
+        anon: document.getElementById('post-anon').checked,
+        expiryHours: Number(document.getElementById('post-expiry').value) || 0
+      });
+      state.posts.unshift(post);
+      persistPosts();
+      renderHive();
+      renderLanes();
+      activeConns.forEach(c => { if (c.open) c.send({ type: 'gr-sync-post', post }); });
+      pushToBackend('post_hive', post);
+      closeModal('post-modal');
+      document.querySelector('#post-modal form')?.reset();
+      document.getElementById('post-photo-preview').classList.remove('show');
+      progress.done('Posted to Hive ✓');
+      pushNotification('Your Hive post is live', 'bi-chat-square-heart');
+    } catch (err) {
+      progress.fail(err.message);
+      showToast(err.message, 'error');
+    }
   }
 
   function likePost(id) {
     const p = state.posts.find(x => x.id === id);
-    if (p) {
-      p.likes++;
-      localStorage.setItem('gr_posts', JSON.stringify(state.posts));
-      renderHive();
-      pushToBackend('like_post', { id });
+    if (!p) return;
+    const me = state.profile.name;
+    p.likedBy = p.likedBy || [];
+    if (p.likedBy.includes(me)) {
+      p.likedBy = p.likedBy.filter(x => x !== me);
+      p.likes = Math.max(0, Number(p.likes || 0) - 1);
+    } else {
+      p.likedBy.push(me);
+      p.likes = Number(p.likes || 0) + 1;
     }
+    persistPosts();
+    renderHive();
+    activeConns.forEach(c => { if (c.open) c.send({ type: 'gr-sync-like', id, likes: p.likes, likedBy: p.likedBy }); });
+    pushToBackend('like_post', { id });
   }
 
-  function submitNewPost(e) {
+  function toggleComments(id) {
+    const p = state.posts.find(x => x.id === id);
+    if (!p) return;
+    p.showComments = !p.showComments;
+    renderHive();
+  }
+
+  function addComment(e, postId) {
     e.preventDefault();
-    const post = {
-      id: 'p-' + Date.now(),
-      author: state.profile.name,
-      title: document.getElementById('post-title').value.trim(),
-      body: document.getElementById('post-body').value.trim(),
-      tag: document.getElementById('post-tag').value.trim() || 'Community',
-      likes: 1,
-      time: 'Just now'
-    };
-    state.posts.unshift(post);
-    localStorage.setItem('gr_posts', JSON.stringify(state.posts));
+    if (!state.authUser) {
+      showToast('Sign in to comment', 'warn');
+      openAuthModal('login');
+      return;
+    }
+    const p = state.posts.find(x => x.id === postId);
+    if (!p) return;
+    if (p.allowComments === false) { showToast('Comments are off for this post', 'warn'); return; }
+    const input = e.target.querySelector('input');
+    const text = input.value.trim();
+    if (!text) return;
+    const comment = { id: 'c-' + Date.now(), author: state.profile.name, photo: state.profile.photo, text, time: 'Just now' };
+    p.comments.push(comment);
+    p.showComments = true;
+    persistPosts();
+    renderHive();
+    activeConns.forEach(c => { if (c.open) c.send({ type: 'gr-sync-comment', postId, comment }); });
+    pushToBackend('comment_post', { id: postId, comment });
+  }
+
+  function deleteComment(postId, commentId) {
+    const p = state.posts.find(x => x.id === postId);
+    const c = p?.comments?.find(x => x.id === commentId);
+    if (!c || c.author !== state.profile.name) { showToast('You can only delete your own comment', 'warn'); return; }
+    p.comments = p.comments.filter(x => x.id !== commentId);
+    persistPosts();
+    renderHive();
+    activeConns.forEach(conn => { if (conn.open) conn.send({ type: 'gr-sync-delete-comment', postId, commentId }); });
+  }
+
+  function deletePost(id) {
+    const p = state.posts.find(x => x.id === id);
+    if (!p || p.author !== state.profile.name) { showToast('You can only delete your own post', 'warn'); return; }
+    if (!confirm('Delete this post?')) return;
+    state.posts = state.posts.filter(x => x.id !== id);
+    persistPosts();
     renderHive();
     renderLanes();
-    closeModal('post-modal');
-    showToast('Posted to Hive ✓');
-    pushToBackend('post_hive', post);
+    activeConns.forEach(c => { if (c.open) c.send({ type: 'gr-sync-delete', id }); });
+    showToast('Post deleted', 'success');
+  }
+
+  async function sharePost(id) {
+    const p = state.posts.find(x => x.id === id);
+    if (!p) return;
+    const text = `GullyRadar · ${p.title}\n${p.body}${p.lat != null ? `\nhttps://maps.google.com/?q=${p.lat},${p.lng}` : ''}`;
+    if (navigator.share) {
+      try { await navigator.share({ title: p.title, text }); return; } catch {}
+    }
+    navigator.clipboard?.writeText(text);
+    showToast('Post copied to clipboard ✓', 'success');
+  }
+
+  function openPostAuthor(id) {
+    const p = state.posts.find(x => x.id === id);
+    if (p) openRiderCard(p.author, p.photo || '');
+  }
+
+  function openPostImage(id) {
+    const p = state.posts.find(x => x.id === id);
+    if (p?.img) openLightbox(p.img, p.title);
+  }
+
+  function locatePost(id) {
+    const p = state.posts.find(x => x.id === id);
+    if (!p || !isValidLatLng(Number(p.lat), Number(p.lng))) { showToast('No location attached', 'warn'); return; }
+    switchTab('map');
+    setTimeout(() => { if (mapHasSize()) map.flyTo([Number(p.lat), Number(p.lng)], 16); }, 160);
+  }
+
+  let lastRiderPhoto = '';
+  function openRiderCard(name, photo = '') {
+    const isMe = name === state.profile.name;
+    const p = isMe ? state.profile : { vehicle: 'Not shared', bio: '' };
+    lastRiderPhoto = photo || p.photo || '';
+    const avatar = avatarHtml(name, lastRiderPhoto, 'xl');
+    document.getElementById('rider-card-body').innerHTML = `
+      <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px;">
+        <div style="${lastRiderPhoto ? 'cursor:zoom-in;' : ''}" onclick="openRiderPhoto()">${avatar}</div>
+        <div>
+          <h3 style="font-family:'Outfit',sans-serif;font-weight:700;font-size:1.1rem;">${esc(name)}</h3>
+          <div style="font-size:0.78rem;color:var(--muted);">${isMe ? 'You' : 'Nearby rider'} · GullyRadar Hyderabad</div>
+        </div>
+      </div>
+      <div class="table-wrap"><table class="data-table">
+        <tr><th>Vehicle</th><td>${esc(p.vehicle || 'Not shared')}</td></tr>
+        <tr><th>Bio</th><td>${esc(p.bio || 'No bio yet')}</td></tr>
+        ${isMe ? `<tr><th>Phone</th><td>${esc(p.phone || 'Not set')}</td></tr><tr><th>UPI</th><td>${esc(p.upi || 'Not set')}</td></tr><tr><th>Emergency</th><td>${esc(p.sosPhone || 'Not set')}</td></tr>` : ''}
+        <tr><th>Chat</th><td>${isMe ? 'This is you' : 'Connect through Peer Chat'}</td></tr>
+      </table></div>
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        ${isMe
+          ? `<button class="btn-primary-grad" onclick="closeModal('rider-modal');switchTab('settings')"><i class="bi bi-pencil"></i> Edit details</button>`
+          : `<button class="btn-primary-grad" onclick="closeModal('rider-modal');switchTab('chat')"><i class="bi bi-chat-dots"></i> Message</button>`}
+      </div>`;
+    openModal('rider-modal');
+  }
+
+  function openRiderPhoto() {
+    if (lastRiderPhoto) openLightbox(lastRiderPhoto, 'Rider photo');
   }
 
   /* =========================================================================
@@ -2349,8 +3147,60 @@
         }
         return;
       }
-      if (data && data.text) appendMessage(data.from || conn.peer, data.text, false);
+      if (data && data.type === 'gr-sync-post' && data.post) {
+        if (!state.posts.some(p => p.id === data.post.id)) {
+          state.posts.unshift(normalizePost({ ...data.post, mine: false }));
+          persistPosts();
+          renderHive();
+          renderLanes();
+          showToast(`New Hive post from ${data.post.author}`, 'info');
+          pushNotification(`${data.post.author} posted in the Hive`, 'bi-chat-square-heart');
+        }
+        return;
+      }
+      if (data && data.type === 'gr-sync-like') {
+        const p = state.posts.find(x => x.id === data.id);
+        if (p) {
+          p.likes = Number(data.likes || 0);
+          p.likedBy = Array.isArray(data.likedBy) ? data.likedBy : p.likedBy;
+          persistPosts();
+          renderHive();
+        }
+        return;
+      }
+      if (data && data.type === 'gr-sync-comment') {
+        const p = state.posts.find(x => x.id === data.postId);
+        if (p && data.comment && !p.comments.some(c => c.id === data.comment.id)) {
+          p.comments.push(data.comment);
+          persistPosts();
+          renderHive();
+          if (p.author === state.profile.name) {
+            showToast(`${data.comment.author} commented on your post`, 'info');
+            pushNotification(`${data.comment.author} commented on your post`, 'bi-chat-dots');
+          }
+        }
+        return;
+      }
+      if (data && data.type === 'gr-sync-delete') {
+        state.posts = state.posts.filter(x => x.id !== data.id);
+        persistPosts();
+        renderHive();
+        renderLanes();
+        return;
+      }
+      if (data && data.type === 'gr-sync-delete-comment') {
+        const p = state.posts.find(x => x.id === data.postId);
+        if (p) {
+          p.comments = p.comments.filter(c => c.id !== data.commentId);
+          persistPosts();
+          renderHive();
+        }
+        return;
+      }
+      if (data && data.text) appendMessage(data.from || conn.peer, data.text, false, '', '', conn.peer);
     });
+    refreshChatTargets();
+    pushNotification(`Peer connected: ${conn.peer}`, 'bi-wifi');
     showToast(`Connected to peer ${conn.peer}`);
   }
 
@@ -2381,7 +3231,10 @@
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (!activeConns.some(c => c.open)) {
+    if (!state.authUser) { showToast('Sign in to chat', 'warn'); return; }
+    const target = state.chatPeer || 'public';
+    const conns = activeConns.filter(c => c.open && (target === 'public' || c.peer === target));
+    if (!conns.length) {
       showToast('Connect to a peer first to send files P2P', 'var(--warning)');
       return;
     }
@@ -2389,21 +3242,26 @@
     const totalChunks = Math.ceil(file.size / CHUNK);
     const fileId = 'f_' + Date.now();
     const url = URL.createObjectURL(file);
-    appendMessage(state.profile.name, `[File] ${file.name}`, true, url, file.type);
+    appendMessage(state.profile.name, `[File] ${file.name}`, true, url, file.type, target);
 
-    for (const conn of activeConns.filter(c => c.open)) {
+    const progress = showProgress(`Sending ${file.name}`);
+    for (const conn of conns) {
       conn.send({ type: 'sandesai-file-meta', fileId, from: state.profile.name, fileName: file.name, mimeType: file.type || 'application/octet-stream', size: file.size, totalChunks });
       for (let i = 0; i < totalChunks; i++) {
         const buf = await file.slice(i * CHUNK, Math.min((i + 1) * CHUNK, file.size)).arrayBuffer();
         conn.send({ type: 'sandesai-file-chunk', fileId, chunkIndex: i, data: buf });
-        if (i % 8 === 0) await new Promise(r => setTimeout(r, 0));
+        if (i % 4 === 0) {
+          progress.update(((i + 1) / totalChunks) * 100, `${Math.round(((i + 1) / totalChunks) * 100)}% sent`);
+          await new Promise(r => setTimeout(r, 0));
+        }
       }
       conn.send({ type: 'sandesai-file-end', fileId });
     }
-    showToast(`Sent ${file.name} ✓`);
+    progress.done(`Sent ${file.name} ✓`);
   }
 
   async function startVoiceCall() {
+    if (!state.authUser) { showToast('Sign in to start a call', 'warn'); openAuthModal('login'); return; }
     const target = document.getElementById('target-peer-input').value.trim();
     if (!target || !peer) { showToast('Enter a Peer ID first', 'var(--warning)'); return; }
     try {
@@ -2457,13 +3315,52 @@
     showToast('Listening...');
   }
 
+  function inlineRagina(s) {
+    return esc(s)
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/`([^`]+)`/g, '<code style="background:var(--surface);padding:0 4px;border-radius:4px;">$1</code>');
+  }
+
+  function markdownTableToHtml(rows) {
+    const parsed = rows.map(r => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim()));
+    const body = parsed.filter(cells => !cells.every(c => /^:?-{2,}:?$/.test(c)));
+    if (!body.length) return '';
+    const [head, ...rest] = body;
+    return `<div class="ragina-table-wrap"><table class="ragina-table"><thead><tr>${head.map(h => `<th>${inlineRagina(h)}</th>`).join('')}</tr></thead><tbody>${rest.map(row => `<tr>${row.map(c => `<td>${inlineRagina(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+
+  /** Turns RAGina's markdown-ish reply into safe HTML, including real tables. */
+  function formatRaginaAnswer(text) {
+    const lines = String(text || '').split('\n');
+    let html = '';
+    let table = [];
+    const flush = () => { if (table.length) { html += markdownTableToHtml(table); table = []; } };
+    for (const line of lines) {
+      if (/^\s*\|.*\|\s*$/.test(line)) { table.push(line); continue; }
+      flush();
+      if (!line.trim()) { html += '<div style="height:4px"></div>'; continue; }
+      if (/^\s*[-*]\s+/.test(line)) {
+        html += `<div style="display:flex;gap:6px;margin:2px 0;"><span>•</span><span>${inlineRagina(line.replace(/^\s*[-*]\s+/, ''))}</span></div>`;
+        continue;
+      }
+      html += `<p style="margin:3px 0;">${inlineRagina(line)}</p>`;
+    }
+    flush();
+    return html || '<span style="color:var(--muted)">No answer.</span>';
+  }
+
+  function askRaginaQuick(q) {
+    document.getElementById('ai-prompt-input').value = q;
+    askRaginaSubmit(new Event('submit'));
+  }
+
   async function askRaginaSubmit(e) {
     e.preventDefault();
     const inp = document.getElementById('ai-prompt-input');
     const q = inp.value.trim();
     if (!q) return;
     const box = document.getElementById('ai-answer-box');
-    box.textContent = 'Thinking...';
+    box.innerHTML = `<span style="color:var(--muted)"><i class="bi bi-arrow-repeat" style="display:inline-block;animation:grSpin 1s linear infinite;"></i> RAGina is thinking…</span>`;
     try {
       const res = await fetch('https://ragina-crawler-ragina.vercel.app/api/ask', {
         method: 'POST',
@@ -2471,18 +3368,15 @@
         body: JSON.stringify({ prompt: `You are RAGina, a Hyderabad commute & GullyRadar assistant. Answer concisely:\n${q}` })
       });
       const data = await res.json();
-      const ans = data.text || 'No response.';
-      box.textContent = ans;
-      if (window.speechSynthesis) {
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(new SpeechSynthesisUtterance(ans.slice(0, 220)));
-      }
+      box.innerHTML = formatRaginaAnswer(data.text || 'No response.');
+      box.scrollTop = 0;
     } catch (err) {
-      box.textContent = 'Could not reach RAGina right now. Try checking your connection.';
+      box.innerHTML = `<span style="color:var(--danger)">Could not reach RAGina right now. Check your connection and try again.</span>`;
     }
   }
 
   function connectToPeer() {
+    if (!state.authUser) { showToast('Sign in to connect with peers', 'warn'); openAuthModal('login'); return; }
     const id = document.getElementById('target-peer-input').value.trim();
     if (!id || !peer) return;
     const conn = peer.connect(id);
@@ -2520,6 +3414,11 @@
 
   function renderChat() {
     const box = document.getElementById('chat-messages');
+    if (!box) return;
+    if (!state.authUser) {
+      box.innerHTML = `<div style="text-align:center;color:var(--muted);margin:auto;font-size:0.84rem;"><i class="bi bi-shield-lock" style="font-size:1.4rem;display:block;margin-bottom:6px;"></i>Sign in to use Peer Chat.</div>`;
+      return;
+    }
     if (!state.messages.length) {
       box.innerHTML = `<div style="text-align:center;color:var(--muted);margin:auto;font-size:0.84rem;">No messages yet. Connect to a Peer ID or share your invite link!</div>`;
       return;
@@ -2528,33 +3427,55 @@
       let media = '';
       if (m.fileUrl) {
         media = (m.mimeType || '').startsWith('image/')
-          ? `<img src="${esc(m.fileUrl)}" style="max-width:200px;border-radius:8px;margin-top:6px;display:block;" />`
+          ? `<img src="${esc(m.fileUrl)}" style="max-width:200px;border-radius:8px;margin-top:6px;display:block;cursor:zoom-in;" onclick="openLightbox('${esc(m.fileUrl)}','Chat photo')" />`
           : `<a href="${esc(m.fileUrl)}" download style="color:inherit;text-decoration:underline;font-size:0.78rem;display:block;margin-top:4px;">Download attachment</a>`;
       }
+      const to = m.peer && m.peer !== 'public' ? ` → ${esc(String(m.peer).slice(0, 10))}` : '';
       return `
         <div class="msg-bubble ${m.mine ? 'mine' : ''}">
           <div>${esc(m.text)}</div>${media}
-          <div class="msg-meta">${esc(m.from)} · ${esc(m.time)}</div>
+          <div class="msg-meta">${esc(m.from)}${to} · ${esc(m.time)}</div>
         </div>
       `;
     }).join('');
     box.scrollTop = box.scrollHeight;
   }
 
-  function appendMessage(from, text, mine, fileUrl = '', mimeType = '') {
-    state.messages.push({ from, text, mine, fileUrl, mimeType, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+  function appendMessage(from, text, mine, fileUrl = '', mimeType = '', peer = 'public') {
+    state.messages.push({ from, text, mine, fileUrl, mimeType, peer, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
     localStorage.setItem('gr_messages', JSON.stringify(state.messages.map(({ fileUrl: _u, ...rest }) => rest)));
     renderChat();
   }
 
+  function refreshChatTargets() {
+    const sel = document.getElementById('chat-target-select');
+    if (!sel) return;
+    const current = state.chatPeer || '';
+    const options = ['<option value="">Public room</option>']
+      .concat(activeConns.map(c => `<option value="${esc(c.peer)}">${esc(c.peer)}</option>`));
+    sel.innerHTML = options.join('');
+    sel.value = current;
+  }
+
+  function updateChatAuthUI() {
+    const signedIn = !!state.authUser;
+    document.getElementById('chat-auth-gate')?.classList.toggle('hidden', signedIn);
+    document.getElementById('chat-box-card')?.classList.toggle('hidden', !signedIn);
+    if (signedIn) { renderChat(); refreshChatTargets(); }
+  }
+
   function sendChatMessage(e) {
     e.preventDefault();
+    if (!state.authUser) { showToast('Sign in to chat', 'warn'); openAuthModal('login'); return; }
     const inp = document.getElementById('chat-input');
     const text = inp.value.trim();
     if (!text) return;
     inp.value = '';
-    appendMessage(state.profile.name, text, true);
-    activeConns.forEach(c => { if (c.open) c.send({ from: state.profile.name, text }); });
+    const target = state.chatPeer || 'public';
+    const conns = target === 'public' ? activeConns : activeConns.filter(c => c.peer === target);
+    appendMessage(state.profile.name, text, true, '', '', target);
+    conns.forEach(c => { if (c.open) c.send({ from: state.profile.name, text }); });
+    if (!conns.some(c => c.open)) showToast('Saved locally – connect to a peer to deliver it', 'warn');
     pushToBackend('post_message', { from: state.profile.name, text, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
   }
 
@@ -2587,7 +3508,7 @@
       }
       if (Array.isArray(db.posts) && db.posts.length) {
         const localUnsynced = state.posts.filter(p => !db.posts.some(r => r.id === p.id));
-        state.posts = [...localUnsynced, ...db.posts];
+        state.posts = [...localUnsynced, ...db.posts.map(normalizePost)];
         localStorage.setItem('gr_posts', JSON.stringify(state.posts));
         renderHive();
       }
@@ -2626,7 +3547,7 @@
   function setAuthMode(mode) {
     authMode = mode;
     const isSignup = mode === 'signup';
-    document.getElementById('auth-modal-title').innerHTML = `<i class="bi bi-person-lock text-primary"></i> ${isSignup ? 'Create GullyRadar Account' : 'Sign In to GullyRadar'}`;
+    document.getElementById('auth-modal-title').innerHTML = `<img src="gullyradar-logo.png" alt="" class="brand-logo" style="width:26px;height:26px;border-radius:8px;vertical-align:middle;margin-right:6px;"> ${isSignup ? 'Create GullyRadar Account' : 'Sign In to GullyRadar'}`;
     document.getElementById('auth-submit-btn').textContent = isSignup ? 'Create Account' : 'Sign In';
     document.getElementById('auth-name').classList.toggle('hidden', !isSignup);
     document.getElementById('auth-vehicle').classList.toggle('hidden', !isSignup);
@@ -2642,7 +3563,7 @@
     if (authMode === 'signup') {
       const name = document.getElementById('auth-name').value.trim() || handle;
       const vehicle = document.getElementById('auth-vehicle').value.trim() || state.profile.vehicle;
-      users[handle] = { handle, name, vehicle, pin };
+      users[handle] = { handle, name, vehicle, pin, photo: state.profile.photo || '', bio: state.profile.bio || '', phone: state.profile.phone || '' };
       localStorage.setItem('gr_users', JSON.stringify(users));
       state.authUser = { handle, name, vehicle };
     } else {
@@ -2652,6 +3573,9 @@
         return;
       }
       state.authUser = { handle: u.handle, name: u.name, vehicle: u.vehicle };
+      if (u.photo) state.profile.photo = u.photo;
+      if (u.bio) state.profile.bio = u.bio;
+      if (u.phone) state.profile.phone = u.phone;
     }
 
     localStorage.setItem('gr_session', JSON.stringify(state.authUser));
@@ -2698,14 +3622,57 @@
     showToast('Local data cleared ✓');
   }
 
+  function saveBackendSettings() {
+    localStorage.setItem('gr_apps_url', document.getElementById('set-apps-url').value.trim());
+    localStorage.setItem('gr_apps_key', document.getElementById('set-apps-key').value.trim());
+    showToast('Backend settings saved ✓', 'success');
+    pushNotification('Google Drive uploads configured', 'bi-cloud-check');
+  }
+
+  async function testBackendConnection() {
+    const status = document.getElementById('backend-test-status');
+    const url = document.getElementById('set-apps-url').value.trim() || appsScriptUrl();
+    if (!url) { status.textContent = 'Add a Web App URL first.'; return; }
+    status.textContent = 'Testing…';
+    try {
+      const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=ping&t=' + Date.now());
+      const text = await res.text();
+      status.textContent = res.ok ? `Connected ✓ ${String(text).slice(0, 90)}` : `Server responded ${res.status}`;
+    } catch (e) {
+      status.textContent = `Connection failed: ${e.message}`;
+    }
+  }
+
   function saveProfile() {
     state.profile.name = document.getElementById('set-name').value.trim() || 'Rider';
     state.profile.vehicle = document.getElementById('set-vehicle').value.trim() || 'TS-09-GR-2026';
     state.profile.upi = document.getElementById('set-upi').value.trim();
     state.profile.sosPhone = document.getElementById('set-sos-phone').value.trim();
+    state.profile.bio = document.getElementById('set-bio').value.trim();
+    state.profile.phone = document.getElementById('set-phone').value.trim();
     localStorage.setItem('gr_profile', JSON.stringify(state.profile));
     syncProfileUI();
-    showToast('Profile saved ✓');
+    showToast('Profile saved ✓', 'success');
+    pushNotification('Rider details updated', 'bi-person-check');
+  }
+
+  async function uploadProfilePhoto(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const progress = showProgress('Updating profile photo');
+    try {
+      progress.update(30, 'Cropping square photo…');
+      const dataUrl = await cropSquareImage(file, 400, 0.85);
+      progress.update(65, 'Uploading photo…');
+      const uploaded = await uploadImageToDrive(dataUrl, `profile-${Date.now()}.jpg`);
+      state.profile.photo = uploaded.url;
+      localStorage.setItem('gr_profile', JSON.stringify(state.profile));
+      syncProfileUI();
+      progress.done('Profile photo updated ✓');
+    } catch (err) {
+      progress.fail(err.message);
+      showToast(err.message, 'error');
+    }
   }
 
   function syncProfileUI() {
@@ -2714,20 +3681,44 @@
     document.getElementById('header-user-chip').classList.toggle('hidden', !signedIn);
     document.getElementById('btn-settings-auth').textContent = signedIn ? 'Sign Out' : 'Sign In / Sign Up';
     document.getElementById('header-username').textContent = state.profile.name;
-    document.getElementById('header-avatar').textContent = state.profile.name.substring(0, 2).toUpperCase();
+
+    const av = document.getElementById('header-avatar');
+    av.textContent = state.profile.photo ? '' : state.profile.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    av.style.backgroundImage = state.profile.photo ? `url("${state.profile.photo}")` : '';
+    av.style.backgroundSize = 'cover';
+    av.style.backgroundPosition = 'center';
+
     document.getElementById('set-name').value = state.profile.name;
     document.getElementById('set-vehicle').value = state.profile.vehicle;
     document.getElementById('set-upi').value = state.profile.upi || '';
     document.getElementById('set-sos-phone').value = state.profile.sosPhone || '';
+    document.getElementById('set-bio').value = state.profile.bio || '';
+    document.getElementById('set-phone').value = state.profile.phone || '';
+    const photoPreview = document.getElementById('set-photo-preview');
+    if (photoPreview) {
+      if (state.profile.photo) { photoPreview.src = state.profile.photo; photoPreview.style.display = ''; }
+      else photoPreview.style.display = 'none';
+    }
     document.getElementById('set-ghost').checked = state.ghost;
+    const appsUrlEl = document.getElementById('set-apps-url');
+    if (appsUrlEl) appsUrlEl.value = appsScriptUrl();
+    const appsKeyEl = document.getElementById('set-apps-key');
+    if (appsKeyEl) appsKeyEl.value = appsScriptKey();
     document.getElementById('hive-greeting').textContent = `Hey ${state.profile.name}, welcome to Hyderabad GullyRadar 👋`;
+    updateChatAuthUI();
   }
 
   function toggleGhostMode(val) {
     state.ghost = val;
     localStorage.setItem('gr_ghost', String(val));
-    if (val) setGpsBadge('Ghost Mode', 'error');
-    else requestGPS(true);
+    if (val) {
+      setGpsBadge('Ghost Mode', 'error');
+      showToast('Ghost mode ON – you are hidden from peers', 'info');
+      pushNotification('Ghost mode enabled – your location is hidden', 'bi-incognito');
+    } else {
+      showToast('Ghost mode OFF – you are visible again', 'success');
+      requestGPS(true);
+    }
   }
 
   // Boot sequence
@@ -2737,6 +3728,8 @@
   renderLanes();
   renderHive();
   renderChat();
+  renderNotifications();
+  renderBusNumbers();
   initPeer();
   requestGPS(false);
   toggleRtcBuses();

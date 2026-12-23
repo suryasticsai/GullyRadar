@@ -6,12 +6,14 @@
  *   API_KEY   – shared secret used by the frontend (VITE_API_KEY)
  *   SHEET_ID  – ID of the Google Sheet that stores data
  *   W2G_API_KEY – w2g.tv API key for creating watch‑party rooms
+ *   DRIVE_FOLDER_ID – (optional) Google Drive folder for uploaded photos
  */
 
 const PROPS = PropertiesService.getScriptProperties()
 const API_KEY = PROPS.getProperty('API_KEY')
 const SHEET_ID = PROPS.getProperty('SHEET_ID')
 const W2G_API_KEY = PROPS.getProperty('W2G_API_KEY')
+const DRIVE_FOLDER_ID = PROPS.getProperty('DRIVE_FOLDER_ID')
 
 /** Helper: open the spreadsheet */
 function getSheet() {
@@ -22,7 +24,7 @@ function getSheet() {
 function json(obj, optStatus) {
   const output = ContentService.createTextOutput(JSON.stringify(obj))
   output.setMimeType(ContentService.MimeType.JSON)
-  if (optStatus) output.setResponseCode(optStatus)
+  // Note: Apps Script web apps always respond with HTTP 200.
   return output
 }
 
@@ -31,6 +33,8 @@ function doGet(e) {
   const action = e.parameter.action
   if (!action) return json({error: 'Missing action'})
   switch (action) {
+    case 'ping':
+      return json({status: 'ok', app: 'GullyRadar', time: new Date().toISOString()})
     case 'live':
       return json(getLiveLocations(e.parameter.since))
     case 'pois':
@@ -62,6 +66,8 @@ function doPost(e) {
       return json(appendRow('Messages', body))
     case 'createWatchParty':
       return json(createWatchParty(body.shareUrl, body.bgColor))
+    case 'uploadImage':
+      return json(uploadImage(body))
     default:
       return json({error: 'Unknown action'}, 400)
   }
@@ -148,6 +154,40 @@ function getOpenRides() {
     headers.forEach((h,i) => obj[h] = r[i])
     return obj
   })
+}
+
+/**
+ * Upload a base64 image to Google Drive and return a public image URL.
+ * Script property: DRIVE_FOLDER_ID (optional) – folder that stores uploads.
+ * Without it, a "GullyRadar Uploads" folder is created in My Drive.
+ */
+function uploadImage(body) {
+  const raw = String(body.data || '')
+  if (!raw) return {error: 'Missing image data'}
+  if (raw.length > 8 * 1024 * 1024) return {error: 'Image too large (max ~6 MB)'}
+
+  const mimeType = String(body.mimeType || 'image/jpeg')
+  if (!/^image\/(jpeg|png|webp)$/.test(mimeType)) return {error: 'Unsupported image type'}
+
+  const folder = DRIVE_FOLDER_ID ? DriveApp.getFolderById(DRIVE_FOLDER_ID) : getOrCreateUploadFolder()
+  const bytes = Utilities.base64Decode(raw.replace(/^data:[^;]+;base64,/, ''))
+  const fileName = String(body.fileName || `gullyradar-${Date.now()}.jpg`).slice(0, 80)
+  const file = folder.createFile(Utilities.newBlob(bytes, mimeType, fileName))
+
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW)
+  const id = file.getId()
+  return {
+    status: 'ok',
+    fileId: id,
+    imageUrl: `https://drive.google.com/thumbnail?id=${id}&sz=w1200`,
+    viewUrl: `https://drive.google.com/file/d/${id}/view`
+  }
+}
+
+function getOrCreateUploadFolder() {
+  const name = 'GullyRadar Uploads'
+  const folders = DriveApp.getFoldersByName(name)
+  return folders.hasNext() ? folders.next() : DriveApp.createFolder(name)
 }
 
 /** Create a w2g.tv watch‑party room via the API */

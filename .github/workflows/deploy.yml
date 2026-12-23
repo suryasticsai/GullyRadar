@@ -17,6 +17,7 @@ jobs:
         run: |
           mkdir -p _site/data
           cp index.html _site/index.html
+          cp gullyradar-logo.png _site/gullyradar-logo.png
           cp data/db.yml _site/data/db.yml
           touch _site/.nojekyll
 
