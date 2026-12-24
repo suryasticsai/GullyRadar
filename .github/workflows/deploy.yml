@@ -13,11 +13,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Prepare static site + YAML backend data
+      - name: Prepare static site + PWA assets
         run: |
-          mkdir -p _site/data
+          mkdir -p _site/icons _site/data
           cp index.html _site/index.html
           cp gullyradar-logo.png _site/gullyradar-logo.png
+          cp manifest.webmanifest _site/manifest.webmanifest
+          cp sw.js _site/sw.js
+          cp icons/* _site/icons/
           cp data/db.yml _site/data/db.yml
           touch _site/.nojekyll
 
