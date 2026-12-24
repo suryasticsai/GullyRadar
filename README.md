@@ -42,7 +42,9 @@ GullyRadar is a hyperlocal community radar for Hyderabad. Open it and you see yo
 | Feature | What it does |
 | --- | --- |
 | **Pulse Map** | OpenStreetMap, dark, satellite and terrain layers, with place search |
-| **You on the map** | Pulsing position dot, accuracy circle, recenter, optional follow mode |
+| **You on the map** | Logo pin with pulsing radar halo, accuracy circle and explicit **Locate** recenter |
+| **Free touch exploration** | One-finger pan, pinch zoom and two-finger twist for **360° rotation** — the map never snaps back to GPS while you explore; follow mode only activates when you turn it on and disengages on drag |
+| **Map controls** | Floating zoom +/−, 90° rotate / compass, reset-to-north, and Locate buttons work with touch or mouse |
 | **Graceful GPS fallback** | Still usable when location is blocked – tap the map to set your spot |
 | **Route tracking** | Draws an OSRM driving route to any lane, bus, snap or search result |
 | **Nearby essentials** | Fuel, ATMs, pharmacies, bus stations and auto stands around you (keyless Overpass/OSM) |
@@ -106,7 +108,7 @@ GullyRadar is a full Progressive Web App:
 
 1. **Open the app** at [suryasticsai.github.io/GullyRadar](https://suryasticsai.github.io/GullyRadar/) and allow location. If you block it, tap the pin button on the map and choose your spot.
 2. **Create a rider account.** Sign up with a handle, PIN and your **vehicle registration number** (e.g. `TS 09 AB 1234`). That number is your public open chat ID. No phone, no OTP, no API key.
-3. **Explore the map.** Use the chips to show live lanes, active TGSRTC buses, snaps or nearby places. Tap a pin for details.
+3. **Explore the map.** Drag with one finger, pinch to zoom, twist with two fingers to rotate 360°, or use the floating +/−, compass and Locate buttons. Panning away keeps your view where you left it — tap **Locate** to return to your logo pin. Use the chips to show live lanes, active TGSRTC buses, snaps or nearby places. Tap a pin for details.
 4. **Track your bus.** Tap **🚌 Bus No.**, enter a route number such as `8` and press add. Matching buses are highlighted; a notification appears when one is nearby.
 5. **Find or share a ride.** Open **Lanes**, then either **Track** a posted lane or tap **+ New Lane** to publish your own (seats, fare, time, notes, photo, tags). Your vehicle number appears as the lane's open chat ID.
 6. **Chat by vehicle number.** Tap **Chat Host** on a lane, or open **Chat** and enter the rider's registration number. Your own number is shown on every message. Add the free open backend in Settings to receive messages while you were offline.
@@ -148,7 +150,7 @@ Every answer is rendered as a card with real tables, clickable source chips and 
 
 ## 🔓 Keyless open backend (Apps Script)
 
-Photos in Hive, Lanes and profile are cropped square and uploaded to your own Google Drive through `apps-script/Code.gs`. The same free Web App relays vehicle-number chat, Hive posts and Lanes, and exposes the Hyderabad guide. **There is no `API_KEY`, no `W2G_API_KEY`, and no secret anywhere.**
+Photos in Hive, Lanes and profile are cropped square and uploaded to your own Google Drive through `apps-script/Code.gs`. The same free Web App relays vehicle-number chat, Hive posts and Lanes, exposes the Hyderabad guide, and answers RAGina `ask` queries through a keyless in-memory Hyderabad engine (no Sheet or Drive needed for `ask`). **There is no `API_KEY`, no `W2G_API_KEY`, and no secret anywhere.**
 
 1. Create a Google Sheet (data) and optionally a Drive folder for photos.
 2. Open [script.google.com](https://script.google.com) → create a project → paste [`apps-script/Code.gs`](apps-script/Code.gs) (or in the Sheet: **Extensions → Apps Script**).
@@ -162,7 +164,8 @@ Sheets and headers are created automatically on the first request (`LiveLocation
 
 | Action | Type | Purpose |
 | --- | --- | --- |
-| `ping` / `health` | GET | Connectivity check / sheet health |
+| `ping` / `health` | GET | Connectivity check / sheet health (no Sheet calls for `ping`) |
+| `ask` | GET or POST | RAGina Hyderabad answers — `?action=ask&q=…` or `{ "action": "ask", "question": "…" }`; never throws, never needs a Sheet |
 | `live` | GET | Recent live rider locations |
 | `pois` / `posts` / `rides` / `lanes` | GET | Public map, Hive and ride feeds |
 | `messages` | GET | `vehicle` + `since` → messages addressed to that vehicle |

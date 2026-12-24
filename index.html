@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover" />
   <title>GullyRadar · Hyderabad Community Map, Lanes & Live Riders</title>
   <meta name="description" content="GullyRadar — keyless Hyderabad community radar: live riders, TGSRTC buses, vehicle-number chat, RAGina AI guide, lanes, snaps and the Hive social board." />
   <meta name="theme-color" content="#2563eb" />
@@ -24,9 +24,10 @@
   <!-- Icons -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
 
-  <!-- Leaflet Map -->
+  <!-- Leaflet Map + Rotation plugin (two-finger twist / 360° bearing) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate.js" crossorigin="anonymous"></script>
 
   <!-- PeerJS (WebRTC P2P Mesh & Chat) -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" crossorigin="anonymous"></script>
@@ -284,12 +285,15 @@
       flex: 1;
       position: relative;
       overflow: hidden;
+      overscroll-behavior: contain;
     }
 
     .view-section {
       position: absolute;
       inset: 0;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
       padding: 1.25rem;
       display: none;
     }
@@ -400,7 +404,105 @@
     .pill-badge.amber { background: rgba(245, 158, 11, 0.12); color: var(--warning); }
 
     /* ================= MAP VIEW (Steeradar Core) ================= */
-    #map { width: 100%; height: 100%; z-index: 1; background: var(--bg); }
+    #map {
+      width: 100%; height: 100%; z-index: 1; background: var(--bg);
+      touch-action: none; cursor: grab;
+      -webkit-user-select: none; user-select: none;
+    }
+    #map:active { cursor: grabbing; }
+    .leaflet-container { -webkit-tap-highlight-color: transparent; font-family: 'Inter', sans-serif; }
+    .leaflet-control-attribution {
+      font-size: 0.62rem !important; background: var(--glass) !important;
+      color: var(--muted) !important; backdrop-filter: blur(8px); border-radius: 6px 0 0 0;
+    }
+    .leaflet-control-attribution a { color: var(--primary) !important; }
+
+    /* Logo user pin (📍) */
+    .gr-user-pin-wrap { background: transparent !important; border: none !important; }
+    .gr-user-pin {
+      position: relative; width: 54px; height: 68px;
+      display: flex; align-items: flex-start; justify-content: center;
+      filter: drop-shadow(0 6px 10px rgba(15, 23, 42, 0.32));
+      animation: grPinDrop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .gr-user-pin-ring {
+      position: absolute; left: 50%; bottom: 4px; width: 48px; height: 48px;
+      margin-left: -24px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(37, 99, 235, 0.35), rgba(6, 182, 212, 0.08) 70%);
+      animation: grPinPulse 2.2s ease-out infinite;
+    }
+    .gr-user-pin-bubble {
+      position: relative; width: 44px; height: 44px; border-radius: 50%;
+      background: #fff; border: 3px solid var(--primary); overflow: hidden;
+      box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.85), 0 8px 18px rgba(37, 99, 235, 0.45);
+      z-index: 2;
+    }
+    .gr-user-pin-bubble img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .gr-user-pin-tip {
+      position: absolute; top: 44px; left: 50%; margin-left: -8px; width: 0; height: 0;
+      border-left: 8px solid transparent; border-right: 8px solid transparent;
+      border-top: 16px solid var(--primary); z-index: 1;
+    }
+    .gr-user-pin-tip::after {
+      content: ''; position: absolute; top: -16px; left: -4px;
+      border-left: 4px solid transparent; border-right: 4px solid transparent;
+      border-top: 8px solid rgba(255, 255, 255, 0.45);
+    }
+    .gr-user-pin-dot {
+      position: absolute; bottom: 0; left: 50%; width: 10px; height: 10px; margin-left: -5px;
+      border-radius: 50%; background: var(--emerald); border: 2px solid #fff;
+      box-shadow: 0 0 0 3px rgba(0, 184, 138, 0.22); z-index: 3;
+    }
+    @keyframes grPinPulse {
+      0% { transform: scale(0.55); opacity: 0.85; }
+      100% { transform: scale(1.8); opacity: 0; }
+    }
+    @keyframes grPinDrop {
+      from { transform: translateY(-14px) scale(0.8); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    /* Bottom map action bar: zoom, rotate, locate */
+    .map-fab-bar {
+      position: absolute; right: max(12px, env(safe-area-inset-right));
+      bottom: calc(46px + env(safe-area-inset-bottom)); z-index: 520;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .map-fab {
+      width: 40px; height: 40px; border-radius: 13px;
+      background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border); color: var(--text);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 1.05rem; font-weight: 700; cursor: pointer;
+      box-shadow: var(--shadow); transition: transform 0.15s ease, background 0.2s, border-color 0.2s, color 0.2s;
+      touch-action: manipulation;
+    }
+    .map-fab:active { transform: scale(0.92); }
+    .map-fab:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+    .map-fab:disabled { opacity: 0.45; cursor: default; }
+    .map-fab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .map-fab-recenter {
+      width: auto; padding: 0 14px 0 11px; gap: 6px; border-radius: 999px;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 8px 22px -6px rgba(37, 99, 235, 0.65);
+    }
+    .map-fab-recenter span { font-size: 0.76rem; font-weight: 700; letter-spacing: 0.01em; }
+    .map-fab-recenter:hover { color: #fff !important; filter: brightness(1.06); }
+    .map-fab-recenter.following {
+      background: linear-gradient(135deg, #059669, #047857);
+      box-shadow: 0 8px 22px -6px rgba(5, 150, 105, 0.65);
+      animation: grFollowGlow 2s ease-in-out infinite;
+    }
+    .map-fab-north {
+      position: absolute; top: -34px; right: 0; width: 28px; height: 28px;
+      border-radius: 50%; font-size: 0.72rem; color: var(--warning);
+      background: var(--surface); border: 1px solid var(--border);
+    }
+    @keyframes grFollowGlow {
+      50% { box-shadow: 0 8px 26px 2px rgba(5, 150, 105, 0.55); }
+    }
+    #compass-needle { display: inline-block; transition: transform 0.25s ease; }
 
     .map-overlay-top {
       position: absolute;
@@ -1068,6 +1170,15 @@
       .ai-shell { padding: 0.75rem 0.75rem 0; }
       .chat-box .card-header { gap: 6px; }
       .modal-box { max-height: 88dvh; overflow-y: auto; }
+
+      /* Map gestures & controls on phones */
+      .map-controls-right { top: 8px; right: 8px; gap: 6px; }
+      .map-ctrl-btn { width: 38px; height: 38px; border-radius: 11px; font-size: 1rem; }
+      .map-fab-bar { right: 8px; bottom: calc(44px + env(safe-area-inset-bottom)); gap: 6px; }
+      .map-fab { width: 38px; height: 38px; border-radius: 12px; font-size: 1rem; }
+      .map-fab-recenter { padding: 0 12px 0 9px; }
+      .map-fab-recenter span { font-size: 0.72rem; }
+      .map-coords-pill { left: 8px; bottom: calc(12px + env(safe-area-inset-bottom)); font-size: 0.66rem; padding: 4px 8px; }
     }
     @media (max-width: 480px) {
       #gps-pill { display: none; }
@@ -1075,6 +1186,9 @@
       .brand-name { font-size: 1rem; }
       .brand-logo { width: 29px; height: 29px; }
       .bottom-nav { padding-bottom: calc(0.35rem + env(safe-area-inset-bottom)); }
+      .map-overlay-top { left: 8px; right: 52px; top: 8px; gap: 6px; }
+      .map-chips { gap: 5px; }
+      .map-chip { padding: 5px 10px; font-size: 0.72rem; }
     }
     @media (max-width: 350px) {
       .brand-name { display: none; }
@@ -1191,7 +1305,6 @@
 
       <!-- Right Map Controls -->
       <div class="map-controls-right">
-        <button class="map-ctrl-btn" onclick="recenterMap()" title="Recenter on me"><i class="bi bi-crosshair"></i></button>
         <button class="map-ctrl-btn" onclick="openModal('snap-modal')" title="Drop Public Photo Snap on Map" style="background:linear-gradient(135deg,#ec4899,#f59e0b);color:#fff;border:none;"><i class="bi bi-camera-fill"></i></button>
         <button class="map-ctrl-btn" id="btn-rtc-buses" onclick="toggleRtcBuses()" title="Toggle Active RTC Buses (no sleeping buses)"><i class="bi bi-bus-front"></i></button>
         <button class="map-ctrl-btn" id="btn-meter" onclick="toggleMeter()" title="Live Fare Meter (₹/km)"><i class="bi bi-speedometer2"></i></button>
@@ -1199,6 +1312,15 @@
         <button class="map-ctrl-btn" onclick="enableTapPinMode()" title="Tap map to set your location"><i class="bi bi-pin-map"></i></button>
         <button class="map-ctrl-btn sos" onclick="openModal('sos-modal')" title="SOS Emergency"><i class="bi bi-shield-exclamation"></i></button>
         <button class="map-ctrl-btn" onclick="refreshMapAll()" title="Refresh map & active buses"><i class="bi bi-arrow-clockwise"></i></button>
+      </div>
+
+      <!-- Explore controls: zoom in/out, rotate 360°, recenter on my pin -->
+      <div class="map-fab-bar" role="group" aria-label="Map controls">
+        <button class="map-fab map-fab-north hidden" id="btn-north" onclick="resetMapRotation()" title="Reset map to north">N</button>
+        <button class="map-fab" id="btn-zoom-out" onclick="mapZoomOut()" title="Zoom out" aria-label="Zoom out"><i class="bi bi-dash-lg"></i></button>
+        <button class="map-fab" id="btn-zoom-in" onclick="mapZoomIn()" title="Zoom in" aria-label="Zoom in"><i class="bi bi-plus-lg"></i></button>
+        <button class="map-fab" id="btn-rotate" onclick="rotateMapBy(90)" title="Rotate map 90° · twist with two fingers for free 360° rotation" aria-label="Rotate map"><i class="bi bi-compass" id="compass-needle"></i></button>
+        <button class="map-fab map-fab-recenter" id="btn-recenter" onclick="recenterMap(true)" title="Recenter on my location" aria-label="Recenter on my location"><i class="bi bi-crosshair"></i><span>Locate</span></button>
       </div>
 
       <!-- Coords Pill -->
@@ -1532,7 +1654,7 @@
         <div class="card">
           <div class="card-header"><h4><i class="bi bi-cloud-arrow-up"></i> Open Backend — Zero API Keys</h4></div>
           <div class="card-body" style="display:grid;gap:0.85rem;">
-            <p style="font-size:0.78rem;color:var(--muted);">Photos are cropped square and uploaded to Google Drive through <code>apps-script/Code.gs</code>. The same keyless Web App also relays vehicle-number chat, Hive posts and Lanes when a rider is offline. There is <strong>no API key</strong> — just deploy the script and paste its Web App URL (stored only on this device). Without it, everything still works locally + P2P.</p>
+            <p style="font-size:0.78rem;color:var(--muted);">Photos are cropped square and uploaded to Google Drive through <code>apps-script/Code.gs</code>. The same keyless Web App also relays vehicle-number chat, Hive posts and Lanes when a rider is offline, and answers RAGina <code>ask</code> queries. There is <strong>no API key</strong> — just deploy the script and paste its Web App URL (stored only on this device). Without it, everything still works locally + P2P.</p>
             <div>
               <label style="font-size:0.78rem;font-weight:600;color:var(--muted);">Open Apps Script Web App URL</label>
               <input type="url" id="set-apps-url" class="form-input" placeholder="https://script.google.com/macros/s/.../exec" />
@@ -2282,10 +2404,37 @@
 
   let map, tileLayer, userMarker, userCircle, trackLine;
   let laneMarkers = [];
+  let mapUserExplored = false;
+  let freeExploreHintShown = false;
 
   function initMap() {
-    map = L.map('map', { zoomControl: false }).setView([state.coords.lat, state.coords.lng], 13);
+    // Free touch exploration: drag, pinch-zoom, two-finger twist rotate, 360° bearing.
+    const mapOptions = {
+      zoomControl: false,
+      attributionControl: true,
+      dragging: true,
+      touchZoom: true,
+      scrollWheelZoom: true,
+      doubleClickZoom: true,
+      boxZoom: true,
+      keyboard: true,
+      tap: true,
+      rotate: true,
+      bearing: 0,
+      touchRotate: true,
+      shiftKeyRotate: true,
+      rotateControl: false
+    };
+    map = L.map('map', mapOptions).setView([state.coords.lat, state.coords.lng], 13);
     setMapTheme(state.mapTheme);
+
+    // Dragging the map means the rider wants to explore freely; never yank back to GPS.
+    map.on('dragstart', () => {
+      mapUserExplored = true;
+      disengageAutoFollowForExplore();
+    });
+    // A manual zoom/pinch before the first GPS fix also means "don't hijack my view".
+    map.on('zoomstart', () => { mapUserExplored = true; });
 
     map.on('click', (e) => {
       if (!state.tapPinMode) return;
@@ -2294,9 +2443,83 @@
       showToast('Location pinned manually ✓');
     });
 
+    if (typeof map.on === 'function') {
+      map.on('rotate', updateCompassUI);
+      map.on('zoomend', updateMapZoomButtons);
+    }
+    updateCompassUI();
+    updateMapZoomButtons();
+    const locateBtn = document.getElementById('btn-recenter');
+    if (locateBtn) locateBtn.classList.toggle('following', !!state.autoFollow);
+
     renderMapMarkers();
     renderSnapMarkers();
-    logEvent('Leaflet map initialized with OpenStreetMap (no API key needed)', 'success');
+    if (!localStorage.getItem('gr_map_hint_seen')) {
+      localStorage.setItem('gr_map_hint_seen', '1');
+      setTimeout(() => showToast('Drag to explore · Pinch to zoom · Twist with two fingers to rotate 360°', 'info'), 900);
+    }
+    logEvent('Leaflet map initialized with OpenStreetMap + rotation (no API key needed)', 'success');
+  }
+
+  function updateMapZoomButtons() {
+    if (!map) return;
+    const zin = document.getElementById('btn-zoom-in');
+    const zout = document.getElementById('btn-zoom-out');
+    if (zin) zin.disabled = map.getZoom() >= (map.getMaxZoom() || 19);
+    if (zout) zout.disabled = map.getZoom() <= (map.getMinZoom() || 0);
+  }
+
+  function mapZoomIn() {
+    if (!map) return;
+    map.zoomIn(1);
+    updateMapZoomButtons();
+  }
+
+  function mapZoomOut() {
+    if (!map) return;
+    map.zoomOut(1);
+    updateMapZoomButtons();
+  }
+
+  function updateCompassUI() {
+    if (!map) return;
+    const bearing = typeof map.getBearing === 'function' ? (Number(map.getBearing()) || 0) : 0;
+    const needle = document.getElementById('compass-needle');
+    const rotateBtn = document.getElementById('btn-rotate');
+    const northBtn = document.getElementById('btn-north');
+    const wrapped = ((bearing % 360) + 360) % 360;
+    if (needle) needle.style.transform = `rotate(${wrapped}deg)`;
+    if (rotateBtn) {
+      rotateBtn.classList.toggle('active', wrapped > 0.5 && wrapped < 359.5);
+      rotateBtn.title = `Rotate map 90° · heading ${Math.round(wrapped)}°`;
+    }
+    if (northBtn) northBtn.classList.toggle('hidden', wrapped <= 0.5 || wrapped >= 359.5);
+  }
+
+  function rotateMapBy(deg = 90) {
+    if (!map || typeof map.setBearing !== 'function') {
+      showToast('Map rotation is not available on this device', 'warn');
+      return;
+    }
+    const current = Number(map.getBearing()) || 0;
+    map.setBearing(current + deg);
+    updateCompassUI();
+  }
+
+  function resetMapRotation() {
+    if (!map || typeof map.setBearing !== 'function') return;
+    map.setBearing(0);
+    updateCompassUI();
+    showToast('Map reset to north 🧭');
+  }
+
+  function disengageAutoFollowForExplore() {
+    if (!state.autoFollow) return;
+    setAutoFollow(false, true);
+    if (!freeExploreHintShown) {
+      freeExploreHintShown = true;
+      showToast('Free explore on — tap Locate to return to your pin 📍', 'info');
+    }
   }
 
   function setMapTheme(name) {
@@ -2333,9 +2556,11 @@
     return sz && sz.x > 0 && sz.y > 0;
   }
 
-  function recenterMap() {
-    if (!isValidLatLng(state.coords.lat, state.coords.lng) || !mapHasSize()) return;
-    map.flyTo([state.coords.lat, state.coords.lng], 15, { duration: 0.9 });
+  function recenterMap(notify = false) {
+    if (!map || !isValidLatLng(state.coords.lat, state.coords.lng) || !mapHasSize()) return;
+    const targetZoom = Math.max(map.getZoom() || 15, 16);
+    map.flyTo([state.coords.lat, state.coords.lng], targetZoom, { duration: 0.75 });
+    if (notify) showToast('Centered on your location 📍', 'info');
   }
 
   function setMapFilter(filter, btn) {
@@ -2810,15 +3035,28 @@
     updateGeohash(lat, lng);
 
     if (!userMarker) {
-      const dot = L.divIcon({ className: '', html: '<div class="user-radar-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] });
-      userMarker = L.marker([lat, lng], { icon: dot, zIndexOffset: 1000 }).addTo(map);
+      // Logo pin (📍) using the GullyRadar mark, with pulsing radar halo.
+      const pin = L.divIcon({
+        className: 'gr-user-pin-wrap',
+        html: `<div class="gr-user-pin">
+            <span class="gr-user-pin-ring"></span>
+            <span class="gr-user-pin-bubble"><img src="gullyradar-logo.png" alt="You" /></span>
+            <span class="gr-user-pin-tip"></span>
+            <span class="gr-user-pin-dot"></span>
+          </div>`,
+        iconSize: [54, 68],
+        iconAnchor: [27, 66]
+      });
+      userMarker = L.marker([lat, lng], { icon: pin, zIndexOffset: 1200 }).addTo(map);
       userCircle = L.circle([lat, lng], { radius: acc || 150, color: '#2563eb', fillOpacity: 0.08, weight: 1 }).addTo(map);
-      if (source === 'gps' && mapHasSize()) map.flyTo([lat, lng], 15, { duration: 1.2 });
+      // Initial GPS fix centres once — unless the rider already started exploring.
+      if (source === 'gps' && !mapUserExplored && mapHasSize()) map.flyTo([lat, lng], 15, { duration: 0.9 });
     } else {
       userMarker.setLatLng([lat, lng]);
       userCircle.setLatLng([lat, lng]).setRadius(acc || 150);
     }
 
+    // Follow mode only when explicitly enabled, and it auto-disengages on drag.
     if (userMarker && source === 'gps' && state.autoFollow && mapHasSize()) map.panTo([lat, lng]);
 
     if (!state.ghost && source === 'gps') {
@@ -4269,22 +4507,31 @@ Rules:
         answer = local.text;
         if (local.place) state.lastAiPlace = local.place;
       } else {
-        // Unmatched/general question: ask the RAGina endpoint with strict Hyderabad grounding.
-        try {
-          const res = await fetch('https://ragina-crawler-ragina.vercel.app/api/ask', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ prompt: `${RAGINA_REMOTE_PROMPT}\n\nUser question: ${q}` })
-          });
-          const data = await res.json();
-          let remote = String(data && (data.text || data.answer) || '').trim();
-          const isRelevant = remote && /hyderabad|metro|bus|tgsrtc|route|charminar|hitec|secunderabad|maps/i.test(remote);
-          if (isRelevant) {
-            remote += `\n\n**Live Hyderabad links:** [Metro network map](${HY_LINKS.metroMap}) · [TGSRTC buses](${HY_LINKS.tgsrtc}) · [Google Maps directions](${HY_LINKS.mapsDir}) · [Live traffic](${HY_LINKS.traffic})`;
-            answer = remote;
+        // Unmatched/general question: use the configured keyless Apps Script
+        // backend ask action first (no Sheet/Drive needed), then the remote fallback.
+        if (appsScriptUrl()) {
+          const backendAns = await backendGet('ask', { q });
+          if (backendAns && backendAns.ok && (backendAns.answer || backendAns.text)) {
+            answer = String(backendAns.answer || backendAns.text);
           }
-        } catch (err) {
-          logEvent(`RAGina remote fallback: ${err.message}`, 'warn');
+        }
+        if (!answer) {
+          try {
+            const res = await fetch('https://ragina-crawler-ragina.vercel.app/api/ask', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ prompt: `${RAGINA_REMOTE_PROMPT}\n\nUser question: ${q}` })
+            });
+            const data = await res.json();
+            let remote = String(data && (data.text || data.answer) || '').trim();
+            const isRelevant = remote && /hyderabad|metro|bus|tgsrtc|route|charminar|hitec|secunderabad|maps/i.test(remote);
+            if (isRelevant) {
+              remote += `\n\n**Live Hyderabad links:** [Metro network map](${HY_LINKS.metroMap}) · [TGSRTC buses](${HY_LINKS.tgsrtc}) · [Google Maps directions](${HY_LINKS.mapsDir}) · [Live traffic](${HY_LINKS.traffic})`;
+              answer = remote;
+            }
+          } catch (err) {
+            logEvent(`RAGina remote fallback: ${err.message}`, 'warn');
+          }
         }
         if (!answer) answer = genericHyderabadAnswer();
       }
@@ -4885,10 +5132,19 @@ Rules:
     showToast(v ? 'Notifications on' : 'Notifications muted', 'info');
   }
 
-  function setAutoFollow(v) {
-    state.autoFollow = v;
-    localStorage.setItem('gr_autofollow', String(v));
-    if (v) recenterMap();
+  function setAutoFollow(v, silent = false) {
+    state.autoFollow = !!v;
+    localStorage.setItem('gr_autofollow', String(state.autoFollow));
+    const pref = document.getElementById('pref-follow');
+    if (pref) pref.checked = state.autoFollow;
+    const locate = document.getElementById('btn-recenter');
+    if (locate) locate.classList.toggle('following', state.autoFollow);
+    if (state.autoFollow) {
+      recenterMap();
+      if (!silent) showToast('Follow mode on — map tracks your pin 📍', 'info');
+    } else if (!silent) {
+      showToast('Follow mode off — explore freely, tap Locate to return', 'info');
+    }
   }
 
   function clearLocalData() {

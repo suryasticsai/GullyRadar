@@ -1,5 +1,5 @@
 /* GullyRadar service worker – installable, offline-ready PWA shell. */
-const VERSION = 'gullyradar-v2.0.0';
+const VERSION = 'gullyradar-v2.1.0';
 const SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 
