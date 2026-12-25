@@ -1,0 +1,66 @@
+{
+  "name": "GullyRadar — Hyderabad Community Map",
+  "short_name": "GullyRadar",
+  "description": "See your gully, live. Hyderabad community map with live riders, TGSRTC buses, RAGina AI guide, rides, photo snaps and vehicle-number chat.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#0a0f1c",
+  "theme_color": "#2563eb",
+  "categories": ["navigation", "social", "travel"],
+  "lang": "en-IN",
+  "dir": "ltr",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Ask RAGina AI",
+      "short_name": "RAGina",
+      "description": "Hyderabad metro, bus and route guide",
+      "url": "./?tab=ai",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Community Lanes",
+      "short_name": "Lanes",
+      "description": "Find or post a ride",
+      "url": "./?tab=lanes",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Hive Board",
+      "short_name": "Hive",
+      "description": "Neighbourhood posts and photos",
+      "url": "./?tab=hive",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Vehicle Chat",
+      "short_name": "Chat",
+      "description": "Chat by vehicle registration number",
+      "url": "./?tab=chat",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
