@@ -27,7 +27,6 @@ export default function App() {
       <Splash />
       <div className="app-shell">
         <Header />
-        <Nav />
         <main className="main-viewport">
           <MapView active={tab === 'map'} />
           <LanesView active={tab === 'lanes'} />
@@ -37,6 +36,7 @@ export default function App() {
           <ChatView active={tab === 'chat'} />
           <SettingsView active={tab === 'settings'} />
         </main>
+        <Nav />
       </div>
       <Toasts />
       <Modals />

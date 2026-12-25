@@ -527,6 +527,24 @@ body[data-theme="space"] { background: #030712; }
   .rider-face { transition: none; }
 }
 
+
+/* ---------- Bottom menu bar (was a top tab strip under the header) ---------- */
+.main-viewport { min-height: 0; }
+.main-nav {
+  border-bottom: none; border-top: 1px solid var(--border);
+  background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  justify-content: safe center; align-items: stretch;
+  padding: 0 1.25rem calc(env(safe-area-inset-bottom) + 2px);
+  flex-shrink: 0;
+}
+.main-nav .nav-link { border-bottom: none; border-top: 2px solid transparent; padding: 0.65rem 0.1rem; }
+.main-nav .nav-link.active { border-top-color: var(--primary); border-bottom-color: transparent; }
+.bottom-nav { flex-shrink: 0; }
+@media (max-width: 768px) {
+  .main-nav { display: none; }
+  .bottom-nav { display: flex; }
+}
+
 /* ---------- Small modifiers used by the new USP components ---------- */
 .chat-container { max-width: 920px; }
 .text-primary { color: var(--primary) !important; }
