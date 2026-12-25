@@ -1,17 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { store, useStore } from '../../app/store.js';
-import { clearNotifications, closeModal, logEvent, openModal } from '../../app/ui.js';
+import { clearNotifications, closeModal, logEvent, openLightbox, showToast } from '../../app/ui.js';
 import { switchTab } from '../../app/navigation.js';
 import {
-  applyTheme, openAuthModal, setAutoFollow, setNotificationsEnabled, submitAuth, toggleGhostMode,
+  applyTheme, openAuthModal, setAutoFollow, setNotificationsEnabled,
+  submitAuth, toggleGhostMode,
 } from '../../services/account.js';
 import { addBusNumber, removeBusNumber, toggleRtcBuses } from '../../services/rtc.js';
-import { submitMapSnap, submitNewLane, submitNewPost } from '../../services/social.js';
+import {
+  addSnapComment, addComment, buildStatusGroups, likePost, likeSnap, markStoriesSeen,
+  openHiveSnap, submitMapSnap, submitNewLane, submitNewPost,
+} from '../../services/social.js';
 import { triggerInstallPrompt } from '../../services/pwa.js';
-import { setMapTheme, trackCoords } from '../map/mapController.js';
-import { compressSnapImage, cropSquareImage } from '../../utils/image.js';
-import { fmtDist, haversineM } from '../../utils/format.js';
+import { setMapTheme, trackCoords, flyTo } from '../map/mapController.js';
+import { fmtDist, fmtAgo, haversineM } from '../../utils/format.js';
+import { SNAP_TTL_MS, isSnapExpired } from '../../utils/models.js';
+import { makeQrDataUrl } from '../../utils/qr.js';
 import Avatar from '../ui/Avatar.jsx';
+import PhotoUploader from '../ui/PhotoUploader.jsx';
+import SlideToSubmit from '../ui/SlideToSubmit.jsx';
+import MediaSlider from '../ui/MediaSlider.jsx';
 
 function Shell({ title, icon, iconColor, maxWidth, onClose, children, headerStyle, boxClass = '', backdropClose = true }) {
   return (
@@ -35,6 +43,38 @@ function Shell({ title, icon, iconColor, maxWidth, onClose, children, headerStyl
   );
 }
 
+const linkFieldHint = 'https://…';
+
+function LinkFields({ values, setValues, includeW2g = false }) {
+  const set = (k) => (e) => setValues((v) => ({ ...v, [k]: e.target.value }));
+  return (
+    <div className="compose-link-grid">
+      <label className="compose-field">
+        <span><i className="bi bi-youtube" style={{ color: '#ef4444' }}></i> YouTube</span>
+        <input type="url" className="form-input" placeholder={linkFieldHint} value={values.youtubeUrl} onChange={set('youtubeUrl')} />
+      </label>
+      <label className="compose-field">
+        <span><i className="bi bi-instagram" style={{ color: '#d946ef' }}></i> Instagram</span>
+        <input type="url" className="form-input" placeholder={linkFieldHint} value={values.instagramUrl} onChange={set('instagramUrl')} />
+      </label>
+      <label className="compose-field">
+        <span><i className="bi bi-broadcast" style={{ color: '#06b6d4' }}></i> Live stream</span>
+        <input type="url" className="form-input" placeholder="https://… live link" value={values.liveUrl} onChange={set('liveUrl')} />
+      </label>
+      {includeW2g && (
+        <label className="compose-field">
+          <span><i className="bi bi-people" style={{ color: '#f59e0b' }}></i> Watch together</span>
+          <input type="url" className="form-input" placeholder="https://watch2gether.com/…" value={values.w2gUrl} onChange={set('w2gUrl')} />
+        </label>
+      )}
+      <label className="compose-field">
+        <span><i className="bi bi-link-45deg" style={{ color: 'var(--primary)' }}></i> Other link</span>
+        <input type="url" className="form-input" placeholder={linkFieldHint} value={values.linkUrl} onChange={set('linkUrl')} />
+      </label>
+    </div>
+  );
+}
+
 function LaneModal({ onClose }) {
   const [route, setRoute] = useState('');
   const [vehicle, setVehicle] = useState('Car');
@@ -47,20 +87,11 @@ function LaneModal({ onClose }) {
   const [parcel, setParcel] = useState(false);
   const [pets, setPets] = useState(false);
   const [toHive, setToHive] = useState(false);
-  const [file, setFile] = useState(null);
-  const [preview, setPreview] = useState('');
+  const [photos, setPhotos] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
 
-  const onPhoto = async (e) => {
-    const f = e.target.files?.[0];
-    setFile(f || null);
-    setPreview('');
-    if (!f) return;
-    try { setPreview(await cropSquareImage(f, 320, 0.78)); } catch { setPreview(''); }
-  };
-
-  const submit = async (e) => {
-    e.preventDefault();
+  const submit = async () => {
     if (busy) return;
     const tags = [];
     if (ac) tags.push('AC');
@@ -68,16 +99,18 @@ function LaneModal({ onClose }) {
     if (parcel) tags.push('Parcel OK');
     if (pets) tags.push('Pets OK');
     setBusy(true);
-    await submitNewLane({
+    const res = await submitNewLane({
       route: route.trim(), vehicle, seats: Number(seats), time: time.trim(),
-      fare: Number(fare), notes: notes.trim(), tags, toHive,
-    }, file);
+      fare: Number(fare), notes: notes.trim(), tags, toHive, photoItems: photos,
+    }, null);
     setBusy(false);
+    if (res) onClose();
+    else setResetKey((k) => k + 1);
   };
 
   return (
-    <Shell title="Post Community Lane" onClose={onClose}>
-      <form className="card-body" style={{ display: 'grid', gap: '0.75rem' }} onSubmit={submit}>
+    <Shell title="Post Community Lane" icon="bi-signpost-split" iconColor="var(--primary)" onClose={onClose}>
+      <form className="card-body compose-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <input type="text" id="lane-route" className="form-input" placeholder="Route (e.g. Secunderabad → Gachibowli)" required value={route} onChange={(e) => setRoute(e.target.value)} />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <select id="lane-vehicle" className="form-input" value={vehicle} onChange={(e) => setVehicle(e.target.value)}>
@@ -94,19 +127,34 @@ function LaneModal({ onClose }) {
           <input type="number" id="lane-fare" className="form-input" placeholder="Fare ₹ (0 = Free)" value={fare} min="0" onChange={(e) => setFare(e.target.value)} />
         </div>
         <textarea id="lane-notes" className="form-input" rows="2" placeholder="Notes: luggage, pickup point, contact… (optional)" value={notes} onChange={(e) => setNotes(e.target.value)}></textarea>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 16px', fontSize: '0.78rem', color: 'var(--muted)' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}><input type="checkbox" id="lane-ac" checked={ac} onChange={(e) => setAc(e.target.checked)} /> AC</label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}><input type="checkbox" id="lane-ladies" checked={ladies} onChange={(e) => setLadies(e.target.checked)} /> Ladies only</label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}><input type="checkbox" id="lane-parcel" checked={parcel} onChange={(e) => setParcel(e.target.checked)} /> Parcel OK</label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}><input type="checkbox" id="lane-pets" checked={pets} onChange={(e) => setPets(e.target.checked)} /> Pets OK</label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}><input type="checkbox" id="lane-to-hive" checked={toHive} onChange={(e) => setToHive(e.target.checked)} /> Also post to Hive</label>
+        <div className="compose-checks">
+          <label><input type="checkbox" id="lane-ac" checked={ac} onChange={(e) => setAc(e.target.checked)} /> AC</label>
+          <label><input type="checkbox" id="lane-ladies" checked={ladies} onChange={(e) => setLadies(e.target.checked)} /> Ladies only</label>
+          <label><input type="checkbox" id="lane-parcel" checked={parcel} onChange={(e) => setParcel(e.target.checked)} /> Parcel OK</label>
+          <label><input type="checkbox" id="lane-pets" checked={pets} onChange={(e) => setPets(e.target.checked)} /> Pets OK</label>
+          <label><input type="checkbox" id="lane-to-hive" checked={toHive} onChange={(e) => setToHive(e.target.checked)} /> Also post to Hive</label>
         </div>
         <div>
-          <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--muted)' }}>Lane photo (optional, auto-cropped square)</label>
-          <input type="file" id="lane-photo-input" accept="image/*" className="form-input" onChange={onPhoto} />
-          <img id="lane-photo-preview" className={`media-preview${preview ? ' show' : ''}`} alt="Lane photo preview" src={preview || undefined} />
+          <label className="compose-label">Lane photo (optional · position &amp; zoom in the slider)</label>
+          <PhotoUploader
+            items={photos}
+            onChange={setPhotos}
+            max={1}
+            square
+            inputId="lane-photo-input"
+            previewId="lane-photo-preview"
+            label="Add lane photo"
+            hint="Drag to reposition · slide to zoom · auto-cropped square"
+          />
         </div>
-        <button type="submit" className="btn-primary-grad" style={{ justifyContent: 'center', padding: '0.7rem' }} disabled={busy}>Publish Lane</button>
+        <SlideToSubmit
+          id="lane-slide-submit"
+          label="Slide right to publish lane"
+          busy={busy}
+          disabled={!route.trim()}
+          resetKey={resetKey}
+          onSubmit={submit}
+        />
       </form>
     </Shell>
   );
@@ -120,32 +168,28 @@ function PostModal({ onClose }) {
   const [allowComments, setAllowComments] = useState(true);
   const [attachLocation, setAttachLocation] = useState(true);
   const [anon, setAnon] = useState(false);
-  const [file, setFile] = useState(null);
-  const [preview, setPreview] = useState('');
+  const [photos, setPhotos] = useState([]);
+  const [tags, setTags] = useState('');
+  const [links, setLinks] = useState({ youtubeUrl: '', instagramUrl: '', liveUrl: '', linkUrl: '', w2gUrl: '' });
   const [busy, setBusy] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
 
-  const onPhoto = async (e) => {
-    const f = e.target.files?.[0];
-    setFile(f || null);
-    setPreview('');
-    if (!f) return;
-    try { setPreview(await cropSquareImage(f, 320, 0.78)); } catch { setPreview(''); }
-  };
-
-  const submit = async (e) => {
-    e.preventDefault();
+  const submit = async () => {
     if (busy) return;
     setBusy(true);
-    await submitNewPost({
+    const res = await submitNewPost({
       title: title.trim(), body: body.trim(), tag, allowComments,
       attachLocation, anon, expiryHours: Number(expiry) || 0,
-    }, file);
+      photoItems: photos, tags, ...links,
+    }, null);
     setBusy(false);
+    if (res) onClose();
+    else setResetKey((k) => k + 1);
   };
 
   return (
-    <Shell title="Post to Hive" onClose={onClose}>
-      <form className="card-body" style={{ display: 'grid', gap: '0.75rem' }} onSubmit={submit}>
+    <Shell title="Post to Hive" icon="bi-chat-square-heart" iconColor="#ec4899" onClose={onClose}>
+      <form className="card-body compose-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <input type="text" id="post-title" className="form-input" placeholder="Headline (e.g. Silk Board clear!)" required value={title} onChange={(e) => setTitle(e.target.value)} />
         <textarea id="post-body" className="form-input" rows="3" placeholder="Share an update with nearby commuters..." required value={body} onChange={(e) => setBody(e.target.value)}></textarea>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -160,16 +204,36 @@ function PostModal({ onClose }) {
           </select>
         </div>
         <div>
-          <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--muted)' }}>Photo (optional, auto-cropped square)</label>
-          <input type="file" id="post-photo-input" accept="image/*" className="form-input" onChange={onPhoto} />
-          <img id="post-photo-preview" className={`media-preview${preview ? ' show' : ''}`} alt="Post photo preview" src={preview || undefined} />
+          <label className="compose-label">Photos · swipeable slider, drag &amp; zoom to frame each shot</label>
+          <PhotoUploader
+            items={photos}
+            onChange={setPhotos}
+            max={6}
+            square={false}
+            inputId="post-photo-input"
+            previewId="post-photo-preview"
+            label="Add photos"
+            hint="Pick up to 6 · shown as a swipeable slider in Hive"
+          />
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 16px', fontSize: '0.78rem', color: 'var(--muted)' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}><input type="checkbox" id="post-allow-comments" checked={allowComments} onChange={(e) => setAllowComments(e.target.checked)} /> Allow comments</label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}><input type="checkbox" id="post-attach-location" checked={attachLocation} onChange={(e) => setAttachLocation(e.target.checked)} /> Attach my location</label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}><input type="checkbox" id="post-anon" checked={anon} onChange={(e) => setAnon(e.target.checked)} /> Post anonymously</label>
+        <LinkFields values={links} setValues={setLinks} />
+        <label className="compose-field">
+          <span><i className="bi bi-hash"></i> Tags (comma separated)</span>
+          <input type="text" id="post-tags" className="form-input" placeholder="traffic, madhapur, monsoon" value={tags} onChange={(e) => setTags(e.target.value)} />
+        </label>
+        <div className="compose-checks">
+          <label><input type="checkbox" id="post-allow-comments" checked={allowComments} onChange={(e) => setAllowComments(e.target.checked)} /> Allow comments</label>
+          <label><input type="checkbox" id="post-attach-location" checked={attachLocation} onChange={(e) => setAttachLocation(e.target.checked)} /> Attach my location</label>
+          <label><input type="checkbox" id="post-anon" checked={anon} onChange={(e) => setAnon(e.target.checked)} /> Post anonymously</label>
         </div>
-        <button type="submit" className="btn-primary-grad" style={{ justifyContent: 'center', padding: '0.7rem' }} disabled={busy}>Publish Post</button>
+        <SlideToSubmit
+          id="post-slide-submit"
+          label="Slide right to publish post"
+          busy={busy}
+          disabled={!title.trim() || !body.trim()}
+          resetKey={resetKey}
+          onSubmit={submit}
+        />
       </form>
     </Shell>
   );
@@ -228,10 +292,11 @@ function PrefsModal({ onClose }) {
     <Shell title="Preferences" icon="bi-gear" maxWidth={420} onClose={onClose}>
       <div className="card-body" style={{ display: 'grid', gap: '1rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-          <div><div style={{ fontWeight: 600, fontSize: '0.86rem' }}>Theme</div><div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>Light or dark interface</div></div>
+          <div><div style={{ fontWeight: 600, fontSize: '0.86rem' }}>Theme</div><div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>Light, dark or animated deep space</div></div>
           <select id="pref-theme" className="form-input" style={{ width: 'auto' }} value={st.theme} onChange={(e) => applyTheme(e.target.value)}>
             <option value="light">Light</option>
             <option value="dark">Dark</option>
+            <option value="space">Space ✦</option>
           </select>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
@@ -291,47 +356,75 @@ function SosModal({ onClose }) {
   );
 }
 
-function SnapModal({ onClose }) {
-  const [file, setFile] = useState(null);
-  const [preview, setPreview] = useState('');
+function SnapModal({ data, onClose }) {
+  const st = useStore();
+  const [photos, setPhotos] = useState([]);
   const [category, setCategory] = useState('Traffic');
   const [caption, setCaption] = useState('');
-  const [w2gUrl, setW2gUrl] = useState('');
+  const [tags, setTags] = useState('');
+  const [links, setLinks] = useState({ youtubeUrl: '', instagramUrl: '', liveUrl: '', linkUrl: '', w2gUrl: '' });
+  const [postToHive, setPostToHive] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
 
-  const onPhoto = async (e) => {
-    const f = e.target.files?.[0];
-    setFile(f || null);
-    setPreview('');
-    if (!f) return;
-    try { setPreview(await compressSnapImage(f)); } catch { setPreview(''); }
-  };
+  const lat = data?.lat != null ? Number(data.lat) : st.coords.lat;
+  const lng = data?.lng != null ? Number(data.lng) : st.coords.lng;
+  const pointLabel = data?.fromTap ? 'Pinned where you tapped' : (data?.lat != null ? 'Pinned at chosen map point' : 'Pinned at your live location');
 
-  const submit = async (e) => {
-    e.preventDefault();
-    if (busy || !file) return;
+  const submit = async () => {
+    if (busy || !photos.length) return;
     setBusy(true);
-    await submitMapSnap({ category, caption: caption.trim(), w2gUrl: w2gUrl.trim() }, file);
+    const res = await submitMapSnap({
+      category, caption: caption.trim(), tags, ...links, postToHive, lat, lng, photoItems: photos,
+    }, null);
     setBusy(false);
+    if (res) onClose();
+    else setResetKey((k) => k + 1);
   };
 
   return (
     <Shell title="Drop Public Snap on Map" icon="bi-camera-fill" iconColor="#ec4899" onClose={onClose}>
-      <form className="card-body" style={{ display: 'grid', gap: '0.75rem' }} onSubmit={submit}>
-        <p style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>Pins your photo publicly at your live GPS location (like Snap Map) for nearby riders in Hyderabad.</p>
-        <input type="file" id="snap-file-input" accept="image/*" className="form-input" onChange={onPhoto} required />
-        <img id="snap-photo-preview" className={`media-preview${preview ? ' show' : ''}`} alt="Snap photo preview" src={preview || undefined} />
-        <select id="snap-category" className="form-input" value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="Traffic">Traffic</option>
-          <option value="Pothole">Pothole / Road</option>
-          <option value="Event">Event / Meetup</option>
-          <option value="Incident">Incident</option>
-          <option value="Market">Market / Food</option>
-          <option value="Footage">Live Footage</option>
-        </select>
+      <form className="card-body compose-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <div className="snap-location-line">
+          <i className="bi bi-geo-alt-fill"></i>
+          <span>{pointLabel} · {lat.toFixed(4)}, {lng.toFixed(4)}</span>
+          <em>24h on map → Hive archive</em>
+        </div>
+        <PhotoUploader
+          items={photos}
+          onChange={setPhotos}
+          max={6}
+          square={false}
+          inputId="snap-file-input"
+          previewId="snap-photo-preview"
+          label="Add snap photos"
+          hint="Up to 6 · swipe slider · drag/zoom/rotate each photo"
+        />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <select id="snap-category" className="form-input" value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="Traffic">Traffic</option>
+            <option value="Pothole">Pothole / Road</option>
+            <option value="Event">Event / Meetup</option>
+            <option value="Incident">Incident</option>
+            <option value="Market">Market / Food</option>
+            <option value="Footage">Live Footage</option>
+          </select>
+          <input type="text" id="snap-tags" className="form-input" placeholder="Tags: hitec, rain" value={tags} onChange={(e) => setTags(e.target.value)} />
+        </div>
         <input type="text" id="snap-caption" className="form-input" placeholder="Short caption (e.g. Clear road at Madhapur)" maxLength={80} required value={caption} onChange={(e) => setCaption(e.target.value)} />
-        <input type="url" id="snap-w2g" className="form-input" placeholder="Optional Watch2Gether / Live stream URL" value={w2gUrl} onChange={(e) => setW2gUrl(e.target.value)} />
-        <button type="submit" id="snap-submit-btn" className="btn-primary-grad" style={{ justifyContent: 'center', padding: '0.7rem' }} disabled={busy}>Pin Photo on Map</button>
+        <LinkFields values={links} setValues={setLinks} includeW2g />
+        <label className="snap-hive-toggle">
+          <input type="checkbox" id="snap-to-hive" checked={postToHive} onChange={(e) => setPostToHive(e.target.checked)} />
+          <span><strong>Also post to Hive</strong> — appears on the map as a tiny hover photo for 24h, then archives in Hive with a coloured dot.</span>
+        </label>
+        <SlideToSubmit
+          id="snap-slide-submit"
+          label="Slide right to pin snap"
+          busy={busy}
+          disabled={!photos.length || !caption.trim()}
+          resetKey={resetKey}
+          onSubmit={submit}
+        />
       </form>
     </Shell>
   );
@@ -339,15 +432,67 @@ function SnapModal({ onClose }) {
 
 function SnapViewerModal({ data, onClose }) {
   const st = useStore();
-  const s = data?.snap;
+  const liveSnap = (st.snaps || []).find((x) => x.id === data?.snap?.id);
+  const s = liveSnap || data?.snap;
+  const [comment, setComment] = useState('');
   if (!s) return null;
+  const images = Array.isArray(s.images) && s.images.length ? s.images : (s.img ? [s.img] : []);
+  const links = Array.isArray(s.links) ? s.links : [];
+  const tags = Array.isArray(s.tags) ? s.tags : [];
+  const comments = s.comments || [];
+  const liked = (s.likedBy || []).includes(st.profile.name);
+  const expired = !!s.archived || isSnapExpired(s, Date.now());
+  const archivedAt = Number(s.archivedAt) || (Number(s.ts) + SNAP_TTL_MS);
+  const remain = Math.max(0, Number(s.ts) + SNAP_TTL_MS - Date.now());
   const dist = haversineM(Number(st.coords.lat), Number(st.coords.lng), Number(s.lat), Number(s.lng));
+
   return (
-    <Shell title={`${s.category} · ${s.author}`} maxWidth={420} onClose={onClose}>
-      <div className="card-body" style={{ display: 'grid', gap: '0.75rem' }}>
-        <div id="snap-view-meta" style={{ fontSize: '0.72rem', color: 'var(--muted)', marginTop: -8 }}>{s.time} · {fmtDist(dist)} away</div>
-        <img id="snap-view-img" src={s.img} alt="Map Snap" style={{ width: '100%', maxHeight: 320, objectFit: 'cover', borderRadius: 14, border: '1px solid var(--border)' }} />
-        <p id="snap-view-caption" style={{ fontSize: '0.88rem', fontWeight: 600 }}>{s.caption}</p>
+    <Shell title={`${s.category} · ${s.author}`} maxWidth={440} onClose={onClose} boxClass="snap-viewer-modal">
+      <div className="card-body" style={{ display: 'grid', gap: '0.75rem', overflowY: 'auto', maxHeight: '78dvh' }}>
+        <div id="snap-view-meta" className="snap-viewer-meta">
+          <span>{s.time} · {fmtDist(dist)} away</span>
+          {expired
+            ? <span className="pill-badge amber"><i className="bi bi-hourglass-bottom"></i> Expired {fmtAgo(archivedAt)} · kept {Math.ceil(Math.max(0, archivedAt + 7 * 86400000 - Date.now()) / 86400000)}d as a dot</span>
+            : <span className="pill-badge emerald"><i className="bi bi-hourglass-split"></i> {Math.max(1, Math.round(remain / 3600000))}h left on map</span>}
+        </div>
+        <MediaSlider images={images} alt="Map Snap" imgId="snap-view-img" onOpen={(src) => openLightbox(src, s.caption || s.title || 'Map snap')} />
+        <p id="snap-view-caption" style={{ fontSize: '0.9rem', fontWeight: 600 }}>{s.caption || s.title}</p>
+        {tags.length > 0 && (
+          <div className="pill-row">{tags.map((t) => <span className="pill-badge" key={t}>#{t}</span>)}</div>
+        )}
+        {links.length > 0 && (
+          <div className="link-chip-row">
+            {links.map((l) => (
+              <a key={l.url} className="link-chip" href={l.url} target="_blank" rel="noopener noreferrer">
+                <i className={`bi ${/youtu/i.test(l.url) ? 'bi-youtube' : /instagram/i.test(l.url) ? 'bi-instagram' : /watch2|w2g/i.test(l.url) ? 'bi-people' : /live|stream|m3u8/i.test(l.url) ? 'bi-broadcast' : 'bi-link-45deg'}`}></i>
+                {l.label || 'Link'}
+              </a>
+            ))}
+          </div>
+        )}
+        <div className="snap-interactions">
+          <button className={`action-btn${liked ? ' liked' : ''}`} onClick={() => likeSnap(s.id)}>
+            <i className={`bi bi-heart${liked ? '-fill' : ''}`}></i> {Number(s.likes || 0)}
+          </button>
+          <span className="action-btn" style={{ cursor: 'default' }}><i className="bi bi-chat"></i> {comments.length}</span>
+          {s.hivePostId && (
+            <button className="action-btn" onClick={() => openHiveSnap(s.id)}><i className="bi bi-chat-square-heart"></i> Open in Hive</button>
+          )}
+        </div>
+        {comments.length > 0 && (
+          <div className="snap-comment-list">
+            {comments.map((c) => (
+              <div className="snap-comment" key={c.id}>
+                <Avatar name={c.author} photo={c.photo || ''} size="sm" />
+                <div><strong>{c.author}</strong> <span>{c.time}</span><div>{c.text}</div></div>
+              </div>
+            ))}
+          </div>
+        )}
+        <form className="comment-input-row" onSubmit={(e) => { e.preventDefault(); addSnapComment(s.id, comment); setComment(''); }}>
+          <input className="form-input" placeholder="Add a comment…" maxLength={240} value={comment} onChange={(e) => setComment(e.target.value)} />
+          <button className="btn-primary-grad" type="submit" aria-label="Send comment"><i className="bi bi-send-fill"></i></button>
+        </form>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button
             id="snap-nav-btn"
@@ -355,10 +500,10 @@ function SnapViewerModal({ data, onClose }) {
             style={{ flex: 1, justifyContent: 'center' }}
             onClick={() => {
               onClose();
-              trackCoords(Number(s.lat), Number(s.lng), `${s.category}: ${s.caption}`);
+              trackCoords(Number(s.lat), Number(s.lng), `${s.category}: ${s.caption || 'Snap'}`);
             }}
           >
-            <i className="bi bi-cursor-fill"></i> Navigate
+            <i className="bi bi-cursor-fill"></i> Navigate on map
           </button>
           {s.w2gUrl && (
             <a id="snap-w2g-btn" href={s.w2gUrl} target="_blank" rel="noreferrer" className="btn-outline" style={{ textDecoration: 'none' }}>
@@ -368,6 +513,171 @@ function SnapViewerModal({ data, onClose }) {
         </div>
       </div>
     </Shell>
+  );
+}
+
+/* ---------- WhatsApp-style status viewer (Hive circles) ---------- */
+function StatusViewerModal({ data, onClose }) {
+  const st = useStore();
+  const groups = useMemo(() => buildStatusGroups(st, Date.now()), [st.snaps, st.posts, st.viewedStories, st.profile]);
+  const flat = useMemo(() => groups.flatMap((g) => g.items.map((it) => ({ ...it, author: g.author, authorPhoto: g.authorPhoto || it.authorPhoto || '' }))), [groups]);
+  const startIdx = useMemo(() => {
+    const idx = flat.findIndex((it) => it.author === data?.author);
+    return idx >= 0 ? idx : 0;
+  }, [flat, data?.author]);
+  const [idx, setIdx] = useState(startIdx);
+  const [commentOpen, setCommentOpen] = useState(false);
+  const [comment, setComment] = useState('');
+  const [paused, setPaused] = useState(false);
+  const item = flat[idx];
+
+  const go = (delta) => {
+    const next = idx + delta;
+    if (next < 0) { setIdx(0); return; }
+    if (next >= flat.length) { onClose(); return; }
+    setIdx(next);
+    setCommentOpen(false);
+    setComment('');
+  };
+
+  useEffect(() => {
+    if (!item) return undefined;
+    markStoriesSeen([item.id]);
+    if (paused || commentOpen) return undefined;
+    const t = setTimeout(() => {
+      if (idx + 1 >= flat.length) onClose();
+      else setIdx(idx + 1);
+    }, 5200);
+    return () => clearTimeout(t);
+  }, [idx, item?.id, paused, commentOpen, flat.length]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'ArrowRight') go(1);
+      else if (e.key === 'ArrowLeft') go(-1);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
+
+  if (!item) return null;
+  const isSnapItem = item.kind === 'snap';
+  const liked = (item.likedBy || []).includes(st.profile.name);
+  const comments = item.comments || [];
+  const images = item.images?.length ? item.images : [];
+  const itemExpired = isSnapItem && (item.archived || isSnapExpired({ ts: item.ts }, Date.now()));
+
+  const heart = () => {
+    if (isSnapItem) likeSnap(item.id);
+    else if (item.postId) likePost(item.postId);
+  };
+  const sendComment = (e) => {
+    e.preventDefault();
+    if (!comment.trim()) return;
+    if (isSnapItem) addSnapComment(item.id, comment);
+    else if (item.postId) addComment(item.postId, comment);
+    setComment('');
+  };
+  const openMap = () => {
+    if (!Number.isFinite(Number(item.lat))) return;
+    onClose();
+    switchTab('map');
+    setTimeout(() => flyTo(Number(item.lat), Number(item.lng), 15), 180);
+  };
+  const openHive = () => {
+    if (isSnapItem && item.id) openHiveSnap(item.id);
+    else { onClose(); switchTab('hive'); }
+  };
+
+  return (
+    <div className="status-viewer-backdrop" role="dialog" aria-label="Status viewer" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="status-viewer">
+        <div className="status-progress-row">
+          {flat.map((it, i) => {
+            const current = groups.find((g) => g.items.some((x) => x.id === it.id));
+            const groupItems = current?.items || [];
+            const localIdx = Math.max(0, groupItems.findIndex((x) => x.id === it.id));
+            const startOfGroup = i === 0 || flat[i - 1].author !== it.author;
+            if (!startOfGroup) return null;
+            return (
+              <div className="status-progress-group" key={`g-${it.author}-${i}`}>
+                {groupItems.map((gi) => {
+                  const globalIdx = flat.findIndex((x) => x.id === gi.id);
+                  const state = globalIdx < idx ? 'seen' : globalIdx === idx ? 'active' : '';
+                  return (
+                    <span className="status-progress-seg" key={gi.id}>
+                      <span className={`status-progress-fill ${state}`} style={state === 'active' && !paused && !commentOpen ? { animationDuration: '5200ms' } : undefined} />
+                    </span>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+        <div className="status-head">
+          <Avatar name={item.author} photo={item.authorPhoto} />
+          <div className="status-head-info">
+            <strong>{item.author}</strong>
+            <span>{fmtAgo(item.ts)} · {item.category || 'Status'}{itemExpired ? ' · archived' : ''}</span>
+          </div>
+          <button className="btn-icon status-close" onClick={onClose} aria-label="Close status"><i className="bi bi-x-lg"></i></button>
+        </div>
+
+        <div className="status-media">
+          <MediaSlider
+            images={images}
+            alt={item.title || 'Status'}
+            onOpen={(src) => openLightbox(src, item.caption || item.title || '')}
+          />
+          <button className="status-tap prev" aria-label="Previous status" onClick={() => go(-1)}><i className="bi bi-chevron-left"></i></button>
+          <button className="status-tap next" aria-label="Next status" onClick={() => go(1)}><i className="bi bi-chevron-right"></i></button>
+          <div className="status-caption">
+            {item.title && item.title !== item.caption ? <strong>{item.title}</strong> : null}
+            {item.caption ? <p>{item.caption}</p> : null}
+            {(item.tags || []).length > 0 && <div className="pill-row">{(item.tags || []).map((t) => <span className="pill-badge" key={t}>#{t}</span>)}</div>}
+            {(item.links || []).length > 0 && (
+              <div className="link-chip-row">
+                {(item.links || []).map((l) => (
+                  <a key={l.url} className="link-chip" href={l.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+                    <i className="bi bi-link-45deg"></i> {l.label || 'Link'}
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="status-actions">
+          <button className={`status-act heart${liked ? ' liked' : ''}`} onClick={heart} aria-label="Heart status">
+            <i className={`bi bi-heart${liked ? '-fill' : ''}`}></i>
+            <span>{Number(item.likes || 0)}</span>
+          </button>
+          <button className={`status-act${commentOpen ? ' active' : ''}`} onClick={() => { setCommentOpen((v) => !v); setPaused((p) => !p); }}>
+            <i className="bi bi-chat"></i><span>{comments.length}</span>
+          </button>
+          {Number.isFinite(Number(item.lat)) && (
+            <button className="status-act" onClick={openMap}><i className="bi bi-geo-alt"></i><span>Map</span></button>
+          )}
+          <button className="status-act" onClick={openHive}><i className="bi bi-chat-square-heart"></i><span>Hive</span></button>
+          <button className="status-act" onClick={() => { onClose(); switchTab('chat'); }}><i className="bi bi-reply"></i><span>Reply</span></button>
+        </div>
+
+        {commentOpen && (
+          <div className="status-comment-panel">
+            {comments.slice(-4).map((c) => (
+              <div className="snap-comment" key={c.id}>
+                <Avatar name={c.author} photo={c.photo || ''} size="sm" />
+                <div><strong>{c.author}</strong> <span>{c.time}</span><div>{c.text}</div></div>
+              </div>
+            ))}
+            <form className="comment-input-row" onSubmit={sendComment}>
+              <input className="form-input" placeholder="Reply to this status…" maxLength={240} value={comment} onChange={(e) => setComment(e.target.value)} autoFocus />
+              <button className="btn-primary-grad" type="submit" aria-label="Send reply"><i className="bi bi-send-fill"></i></button>
+            </form>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -430,6 +740,7 @@ function BusModal({ onClose }) {
 }
 
 function LightboxModal({ data, onClose }) {
+  const images = Array.isArray(data?.images) && data.images.length ? data.images : (data?.src ? [data.src] : []);
   return (
     <div className="modal-backdrop open" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal-box lightbox-box" style={{ background: 'transparent', border: 'none', boxShadow: 'none' }}>
@@ -438,7 +749,9 @@ function LightboxModal({ data, onClose }) {
             <i className="bi bi-x-lg"></i>
           </button>
         </div>
-        <img id="lightbox-img" src={data?.src || ''} alt="Photo" />
+        {images.length > 1
+          ? <MediaSlider images={images} alt={data?.caption || 'Photo'} className="lightbox-slider" imgId="lightbox-img" />
+          : <img id="lightbox-img" src={images[0] || ''} alt="Photo" />}
         <p id="lightbox-caption" style={{ color: '#fff', textAlign: 'center', fontSize: '0.82rem', marginTop: 8, textShadow: '0 1px 4px #000' }}>
           {data?.caption || ''}
         </p>
@@ -449,49 +762,96 @@ function LightboxModal({ data, onClose }) {
 
 function RiderModal({ data, onClose }) {
   const st = useStore();
+  const [flipped, setFlipped] = useState(false);
   const name = data?.name || 'Rider';
   const isMe = name === st.profile.name;
-  const p = isMe ? st.profile : { vehicle: 'Not shared', bio: '' };
-  const photo = data?.photo || p.photo || '';
+  const lane = (st.lanes || []).find((l) => l.driver === name && l.plate);
+  const post = (st.posts || []).find((p) => p.author === name && (p.photo || p.mine));
+  const profile = isMe ? st.profile : {
+    vehicle: data?.vehicle || lane?.plate || '',
+    bio: lane ? `Hosting: ${lane.route}` : (post ? `Hive contributor · ${post.tag}` : 'Nearby rider on GullyRadar'),
+    photo: data?.photo || '',
+  };
+  const photo = data?.photo || profile.photo || '';
+  const vehicle = data?.vehicle || profile.vehicle || '';
+  const qrPayload = JSON.stringify({
+    app: 'GullyRadar',
+    rider: name,
+    vehicle: vehicle || undefined,
+    profile: `https://suryasticsai.github.io/GullyRadar/?rider=${encodeURIComponent(name)}`,
+  });
+  const qrSrc = useMemo(() => makeQrDataUrl(qrPayload, 4, 2), [qrPayload]);
+
+  const shareCard = async () => {
+    const text = `GullyRadar rider card · ${name}${vehicle ? ` · Open ID ${vehicle}` : ''} · https://suryasticsai.github.io/GullyRadar/`;
+    if (navigator.share) {
+      try { await navigator.share({ title: `${name} · GullyRadar`, text }); return; } catch { /* cancelled */ }
+    }
+    try { await navigator.clipboard.writeText(text); showToast('Rider card copied ✓', 'success'); } catch { showToast('Share not supported here', 'warn'); }
+  };
+
+  const message = () => {
+    onClose();
+    switchTab('chat');
+    if (vehicle) store.set({ chatTargetInput: vehicle, chatPeer: `gr-veh-${String(vehicle).toUpperCase().replace(/[^A-Z0-9]/g, '')}` });
+  };
 
   return (
-    <Shell title="Rider Details" icon="bi-person-badge" maxWidth={380} onClose={onClose}>
-      <div id="rider-card-body" className="card-body">
-        <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginBottom: 12 }}>
-          <div style={{ cursor: photo ? 'zoom-in' : undefined }} onClick={() => { if (photo) openModal('lightbox', { src: photo, caption: 'Rider photo' }); }}>
-            <Avatar name={name} photo={photo} size="xl" />
+    <Shell title="Rider Card" icon="bi-person-vcard" maxWidth={400} onClose={onClose} boxClass="rider-modal">
+      <div id="rider-card-body" className="card-body rider-card-body">
+        <div className={`rider-flip-card${flipped ? ' flipped' : ''}`} onClick={() => setFlipped((f) => !f)} role="button" tabIndex={0}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFlipped((f) => !f); } }}
+          aria-label="Flip rider card to reveal QR code">
+          <div className="rider-face rider-front">
+            <div className="rider-card-sheen" aria-hidden="true"></div>
+            <div className="rider-card-top">
+              <img src="./gullyradar-logo.png" alt="" className="rider-card-logo" />
+              <span className="rider-card-brand">GULLYRADAR <em>· HYDERABAD</em></span>
+              <span className="rider-card-chip" aria-hidden="true"></span>
+            </div>
+            <div className="rider-card-main">
+              <div className="rider-card-avatar" onClick={(e) => { e.stopPropagation(); if (photo) openLightbox(photo, `${name} · Rider card`); }}>
+                {photo ? <img src={photo} alt={name} /> : <Avatar name={name} size="xl" />}
+              </div>
+              <div className="rider-card-id">
+                <h3>{name}</h3>
+                <div className="rider-role">{isMe ? 'GullyRadar rider · You' : 'GullyRadar rider'}</div>
+                <div className="rider-plate">{vehicle || 'Open ID not shared'}</div>
+              </div>
+            </div>
+            <p className="rider-bio">{profile.bio || 'No bio yet — tap Edit details to personalise your card.'}</p>
+            <div className="rider-card-foot">
+              <span><i className="bi bi-geo-alt-fill"></i> Hyderabad</span>
+              <span className="rider-flip-hint"><i className="bi bi-arrow-repeat"></i> Tap to flip for QR</span>
+            </div>
           </div>
-          <div>
-            <h3 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 700, fontSize: '1.1rem' }}>{name}</h3>
-            <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>{isMe ? 'You' : 'Nearby rider'} · GullyRadar Hyderabad</div>
+          <div className="rider-face rider-back">
+            <div className="rider-back-head">
+              <span>Scan to connect</span>
+              <img src="./gullyradar-logo.png" alt="" />
+            </div>
+            <div className="rider-qr-frame">
+              {qrSrc ? <img src={qrSrc} alt="Rider QR code" className="rider-qr" /> : <i className="bi bi-qr-code"></i>}
+            </div>
+            <div className="rider-back-name">{name}</div>
+            <div className="rider-back-plate">{vehicle || 'GullyRadar rider card'}</div>
+            <div className="rider-back-note">Generated locally on your device · no API key</div>
           </div>
         </div>
-        <div className="table-wrap">
-          <table className="data-table">
-            <tbody>
-              <tr><th>Vehicle</th><td>{p.vehicle || 'Not shared'}</td></tr>
-              <tr><th>Bio</th><td>{p.bio || 'No bio yet'}</td></tr>
-              {isMe && (
-                <>
-                  <tr><th>Phone</th><td>{p.phone || 'Not set'}</td></tr>
-                  <tr><th>UPI</th><td>{p.upi || 'Not set'}</td></tr>
-                  <tr><th>Emergency</th><td>{p.sosPhone || 'Not set'}</td></tr>
-                </>
-              )}
-              <tr><th>Chat</th><td>{isMe ? 'This is you' : 'Connect through Peer Chat'}</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+        <div className="rider-card-actions">
+          <button className="btn-primary-grad" onClick={() => setFlipped((f) => !f)}>
+            <i className="bi bi-arrow-repeat"></i> {flipped ? 'Show card' : 'Flip for QR'}
+          </button>
           {isMe ? (
-            <button className="btn-primary-grad" onClick={() => { onClose(); switchTab('settings'); }}>
+            <button className="btn-outline" onClick={() => { onClose(); switchTab('settings'); }}>
               <i className="bi bi-pencil"></i> Edit details
             </button>
           ) : (
-            <button className="btn-primary-grad" onClick={() => { onClose(); switchTab('chat'); }}>
+            <button className="btn-primary-grad" onClick={message}>
               <i className="bi bi-chat-dots"></i> Message
             </button>
           )}
+          <button className="btn-outline" onClick={shareCard}><i className="bi bi-share"></i> Share</button>
         </div>
       </div>
     </Shell>
@@ -571,8 +931,9 @@ export default function Modals() {
     case 'auth': return <AuthModal key={`auth-${data.mode || 'login'}`} data={data} onClose={onClose} />;
     case 'prefs': return <PrefsModal key="prefs" onClose={onClose} />;
     case 'sos': return <SosModal key="sos" onClose={onClose} />;
-    case 'snap': return <SnapModal key="snap" onClose={onClose} />;
+    case 'snap': return <SnapModal key="snap" data={data} onClose={onClose} />;
     case 'snapViewer': return <SnapViewerModal key={`snapViewer-${data.snap?.id || data.snap?.time || ''}`} data={data} onClose={onClose} />;
+    case 'statusViewer': return <StatusViewerModal key={`status-${data.author || ''}`} data={data} onClose={onClose} />;
     case 'bus': return <BusModal key="bus" onClose={onClose} />;
     case 'lightbox': return <LightboxModal key={`lightbox-${data.src || ''}`} data={data} onClose={onClose} />;
     case 'rider': return <RiderModal key={`rider-${data.name || ''}`} data={data} onClose={onClose} />;

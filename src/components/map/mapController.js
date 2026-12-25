@@ -1,6 +1,9 @@
 import { store } from '../../app/store.js';
 import { showProgress, showToast } from '../../app/ui.js';
-import { esc, haversineM, isValidLatLng } from '../../utils/format.js';
+import { esc, fmtAgo, haversineM, isValidLatLng } from '../../utils/format.js';
+import {
+  SNAP_DOT_RETENTION_MS, SNAP_TTL_MS, isSnapExpired, snapDotColor,
+} from '../../utils/models.js';
 import { faIcon, vehicleTypeInfo } from '../../utils/icons.js';
 import { normalizeVehicle } from '../../utils/vehicle.js';
 
@@ -44,6 +47,7 @@ let freeExploreHintShown = false;
 let firstGpsCentred = false;
 let tapPinHandler = null;
 let lastState = null;
+let suppressMapClick = false;
 
 export function setTapPinHandler(fn) { tapPinHandler = fn; }
 export function getMap() { return map; }
@@ -81,13 +85,27 @@ export function initMap(container) {
 
   map.on('dragstart', () => {
     mapUserExplored = true;
+    suppressMapClick = true;
     disengageAutoFollowForExplore();
+  });
+  map.on('dragend', () => {
+    setTimeout(() => { suppressMapClick = false; }, 80);
   });
   map.on('zoomstart', () => { mapUserExplored = true; });
   map.on('click', (e) => {
-    if (!store.getState().tapPinMode) return;
-    store.set({ tapPinMode: false });
-    if (tapPinHandler) tapPinHandler(e.latlng.lat, e.latlng.lng);
+    const st = store.getState();
+    if (st.tapPinMode) {
+      store.set({ tapPinMode: false });
+      if (tapPinHandler) tapPinHandler(e.latlng.lat, e.latlng.lng);
+      return;
+    }
+    if (suppressMapClick) return;
+    if (map._popup) { map.closePopup(); return; }
+    // Tapping the map composes a public snap / Hive post pinned to that point.
+    const lat = Number(e.latlng?.lat);
+    const lng = Number(e.latlng?.lng);
+    if (!isValidLatLng(lat, lng)) return;
+    store.set({ snapArm: false, modal: { type: 'snap', data: { lat, lng, fromTap: true } } });
   });
   map.on('rotate', updateCompassUi);
   map.on('zoomend', updateZoomUi);
@@ -249,7 +267,7 @@ function renderFromState(st, force) {
   if (stChanged('lanes') || stChanged('filter')) {
     renderLaneMarkers(st.lanes, st.filter);
   }
-  if (stChanged('rtcBuses') || stChanged('showRtcBuses') || stChanged('busOccVotes') || stChanged('myBuses')) {
+  if (stChanged('rtcBuses') || stChanged('showRtcBuses') || stChanged('busOccVotes') || stChanged('myBuses') || stChanged('liveTrack')) {
     renderRtcMarkers(st);
   }
   if (stChanged('snaps') || stChanged('showSnaps')) {
@@ -268,6 +286,7 @@ function renderFromState(st, force) {
     showRtcBuses: st.showRtcBuses,
     busOccVotes: st.busOccVotes,
     myBuses: st.myBuses,
+    liveTrack: st.liveTrack,
     snaps: st.snaps,
     showSnaps: st.showSnaps,
     peerFootprints: st.peerFootprints,
@@ -353,6 +372,7 @@ function renderRtcMarkers(st) {
   const buses = Array.isArray(st.rtcBuses) ? st.rtcBuses : [];
   const votes = st.busOccVotes || {};
   const myBuses = st.myBuses || [];
+  const liveTrack = st.liveTrack || null;
   buses.forEach((b) => {
     if (!isValidLatLng(Number(b.lat), Number(b.lon))) return;
     const reg = String(b.bus || 'BUS');
@@ -362,6 +382,10 @@ function renderRtcMarkers(st) {
       const n2 = String(n || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
       return !!n2 && (r === n2 || r.startsWith(n2));
     });
+    const liveTracked = !!liveTrack && (
+      (!liveTrack.bus || liveTrack.bus === reg) && (!liveTrack.route || liveTrack.route === route)
+      || (liveTrack.route && liveTrack.route === route)
+    );
     const occ = votes[reg] || 'none';
     const color = OCC_COLORS[occ] || OCC_COLORS.none;
     const deg = Math.round(Number(b.bearing) || 0);
@@ -370,15 +394,17 @@ function renderRtcMarkers(st) {
     const spdTxt = b.speed_kmh != null ? `${Math.round(b.speed_kmh)} km/h` : 'moving';
     const icon = L.divIcon({
       className: '',
-      html: `<div class="bus-pin${matched ? ' tracked' : ''}">
+      html: `<div class="bus-pin${matched ? ' tracked' : ''}${liveTracked ? ' live-tracked' : ''}">
+        ${liveTracked ? '<span class="bus-track-ring"></span>' : ''}
         <span class="bus-pin-veh${moving ? ' moving' : ''}" style="color:${color};transform:rotate(${deg}deg);">${TOP_BUS_SVG}</span>
-        <span class="bus-pin-no">${esc(route)}${matched ? ' <i class="fa-solid fa-star"></i>' : ''}</span>
+        <span class="bus-pin-no">${esc(route)}${matched ? ' <i class="fa-solid fa-star"></i>' : ''}${liveTracked ? ' <i class="fa-solid fa-location-crosshairs"></i>' : ''}</span>
       </div>`,
       iconSize: [44, 48],
       iconAnchor: [22, 24],
     });
     const m = L.marker([Number(b.lat), Number(b.lon)], { icon }).addTo(map);
     const regSafe = esc(reg.replace(/'/g, ''));
+    const routeSafe = esc(route.replace(/'/g, ''));
     m.bindPopup(`
       <div style="min-width:190px;font-family:Inter,sans-serif;">
         <strong>${faIcon('bus-simple')} ${esc(route)} · ${esc(reg)}</strong><br/>
@@ -388,7 +414,10 @@ function renderRtcMarkers(st) {
           <button class="occ-chip ${occ === 'busy' ? 'active' : ''}" onclick="window.__gr.voteBusOcc('${regSafe}','busy')">Busy</button>
           <button class="occ-chip ${occ === 'full' ? 'active' : ''}" onclick="window.__gr.voteBusOcc('${regSafe}','full')">Full</button>
         </div>
-        <button onclick="window.__gr.trackCoords(${Number(b.lat)},${Number(b.lon)},'RTC ${esc(route)} (${esc(reg)})')" style="margin-top:8px;width:100%;background:#2563eb;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;cursor:pointer;">Track Bus</button>
+        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+          <button onclick="window.__gr.trackBusRoute('${routeSafe}','${regSafe}')" style="background:#2563eb;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;cursor:pointer;">Follow live</button>
+          <button onclick="window.__gr.trackCoords(${Number(b.lat)},${Number(b.lon)},'RTC ${routeSafe} (${regSafe})')" style="background:#0ea5e9;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;cursor:pointer;">Route to bus</button>
+        </div>
       </div>`);
     rtcMarkers.push(m);
   });
@@ -400,23 +429,74 @@ function renderSnapMarkers(snaps, showSnaps) {
   snapMarkers.forEach((m) => map.removeLayer(m));
   snapMarkers = [];
   if (!showSnaps) return;
-  (snaps || []).forEach((s) => {
+  const now = Date.now();
+  (snaps || []).forEach((raw) => {
+    const s = raw || {};
     const lat = Number(s.lat), lng = Number(s.lng);
     if (!isValidLatLng(lat, lng)) return;
+    const images = Array.isArray(s.images) && s.images.length ? s.images : (s.img ? [s.img] : []);
+    if (!images.length) return;
+    const safe = String(s.id || '').replace(/[^\w-]/g, '');
+    const expired = !!s.archived || isSnapExpired(s, now);
+    if (expired) {
+      const archivedAt = Number(s.archivedAt) || (Number(s.ts) + SNAP_TTL_MS);
+      // Keep coloured dots for a week after archiving; older ones disappear.
+      if ((now - archivedAt) > SNAP_DOT_RETENTION_MS) return;
+      const color = snapDotColor(s.category);
+      const icon = L.divIcon({
+        className: '',
+        html: `<div class="snap-dot-wrap"><span class="snap-dot" style="background:${esc(color)};box-shadow:0 0 0 4px ${esc(color)}33, 0 2px 8px rgba(0,0,0,.35);"></span></div>`,
+        iconSize: [20, 20],
+        iconAnchor: [10, 10],
+      });
+      const m = L.marker([lat, lng], { icon, zIndexOffset: 520 }).addTo(map);
+      const expiredLabel = fmtAgo(archivedAt);
+      m.bindPopup(`
+        <div style="min-width:180px;font-family:Inter,sans-serif;">
+          <strong>${esc(s.category || 'Snap')} · ${esc(s.caption || s.author || 'Rider')}</strong><br/>
+          <span style="font-size:12px;color:#64748b;">Expired ${esc(expiredLabel)} · archived in Hive</span>
+          <div style="margin-top:8px;">
+            <button onclick="window.__gr.openHiveSnap('${safe}')" style="background:#2563eb;color:#fff;border:none;border-radius:7px;padding:5px 9px;font-size:11px;font-weight:600;cursor:pointer;">Open in Hive</button>
+          </div>
+        </div>`);
+      snapMarkers.push(m);
+      return;
+    }
+    // Active snaps (<24 h): tiny hovering photo thumbnail; expands on hover.
     const icon = L.divIcon({
       className: '',
-      html: `<div class="snap-pin">
-        <div class="snap-pin-ring"><img class="snap-pin-img" src="${esc(s.img)}" alt="Snap" /></div>
-        <span class="snap-pin-cap">${esc(s.category)}</span>
+      html: `<div class="snap-hover-pin" title="${esc(s.caption || s.category || 'Snap')}">
+        <div class="snap-hover-frame">
+          <img src="${esc(images[0])}" alt="Snap" loading="lazy" />
+          ${images.length > 1 ? `<span class="snap-hover-count">${images.length}</span>` : ''}
+        </div>
+        <span class="snap-hover-cap">${esc(s.category || 'Snap')}</span>
       </div>`,
-      iconSize: [52, 62],
-      iconAnchor: [26, 31],
+      iconSize: [42, 48],
+      iconAnchor: [21, 24],
     });
-    const m = L.marker([lat, lng], { icon, zIndexOffset: 600 }).addTo(map);
-    const safe = String(s.id || '').replace(/[^\w-]/g, '');
+    const m = L.marker([lat, lng], { icon, zIndexOffset: 650 }).addTo(map);
     m.on('click', () => { if (window.__gr?.openSnapViewer) window.__gr.openSnapViewer(safe); });
     snapMarkers.push(m);
   });
+}
+
+/** Centres the map on the currently followed live bus (if any). */
+export function focusLiveTrack(fly = true) {
+  const st = store.getState();
+  const lt = st.liveTrack;
+  if (!lt || !map) return false;
+  const buses = Array.isArray(st.rtcBuses) ? st.rtcBuses : [];
+  const bus = buses.find((b) => (lt.bus && b.bus === lt.bus) || (lt.route && b.route === lt.route));
+  if (!bus || !isValidLatLng(Number(bus.lat), Number(bus.lon))) return false;
+  map.invalidateSize();
+  if (fly) map.flyTo([Number(bus.lat), Number(bus.lon)], 16, { duration: 0.7 });
+  else map.panTo([Number(bus.lat), Number(bus.lon)]);
+  return true;
+}
+
+export function stopLiveTrack() {
+  store.set({ liveTrack: null });
 }
 
 function renderPeerMarkers(footprints) {

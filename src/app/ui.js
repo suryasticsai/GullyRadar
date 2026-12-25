@@ -98,6 +98,40 @@ export function clearNotifications() {
   store.set({ notifications: [] });
 }
 
+/** Star-burst celebration floating from the given screen point (or centre). */
+export function burstStars(origin = null, count = 26) {
+  if (typeof document === 'undefined') return;
+  const x = origin && Number.isFinite(origin.x) ? origin.x : (window.innerWidth || 360) / 2;
+  const y = origin && Number.isFinite(origin.y) ? origin.y : (window.innerHeight || 640) / 2 - 40;
+  const layer = document.createElement('div');
+  layer.className = 'gr-star-burst';
+  layer.setAttribute('aria-hidden', 'true');
+  const glyphs = ['★', '✦', '✧', '★', '✦'];
+  const colors = ['#fbbf24', '#fde68a', '#60a5fa', '#f472b6', '#34d399', '#ffffff'];
+  for (let i = 0; i < count; i++) {
+    const s = document.createElement('span');
+    const ang = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+    const dist = 70 + Math.random() * 150;
+    s.textContent = glyphs[i % glyphs.length];
+    s.style.left = `${x}px`;
+    s.style.top = `${y}px`;
+    s.style.setProperty('--dx', `${Math.cos(ang) * dist}px`);
+    s.style.setProperty('--dy', `${Math.sin(ang) * dist - 20}px`);
+    s.style.setProperty('--rot', `${(Math.random() * 540 - 270).toFixed(0)}deg`);
+    s.style.setProperty('--sz', `${(10 + Math.random() * 14).toFixed(0)}px`);
+    s.style.setProperty('--clr', colors[i % colors.length]);
+    s.style.setProperty('--dly', `${Math.round(Math.random() * 110)}ms`);
+    layer.appendChild(s);
+  }
+  const ring = document.createElement('span');
+  ring.className = 'gr-star-ring';
+  ring.style.left = `${x}px`;
+  ring.style.top = `${y}px`;
+  layer.appendChild(ring);
+  document.body.appendChild(layer);
+  setTimeout(() => { layer.remove(); }, 1800);
+}
+
 /* ---------- Modals ---------- */
 export function openModal(type, data = null) {
   store.set({ modal: { type, data } });

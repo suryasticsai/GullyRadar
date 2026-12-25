@@ -1,23 +1,30 @@
 import { store } from '../app/store.js';
 import { switchTab } from '../app/navigation.js';
-import { logEvent, openModal, pushNotification, showProgress, showToast } from '../app/ui.js';
+import { burstStars, logEvent, openModal, pushNotification, showProgress, showToast } from '../app/ui.js';
 import { appsScriptUrl, backendFetchJson, uploadImageToDrive } from './api.js';
 import { registerVehicleWithBackend, startBackendSync } from './backend.js';
 import { initPeer, reconnectPeer } from './peer.js';
-import { cropSquareImage } from '../utils/image.js';
+import { cropSquareImage, renderAdjustedPhoto } from '../utils/image.js';
 import { loadUsers, normalizeProfile, saveUsers } from '../utils/models.js';
 import { myVehicle, normalizeVehicle, peerIdForVehicle } from '../utils/vehicle.js';
 import { readJSON, readText, removeKey, writeJSON, writeText } from '../utils/storage.js';
 
+export const THEMES = ['light', 'dark', 'space'];
+
 export function applyTheme(theme) {
-  const next = theme === 'dark' ? 'dark' : 'light';
+  const next = THEMES.includes(theme) ? theme : 'light';
   writeText('gr_theme', next);
   if (typeof document !== 'undefined') document.documentElement.setAttribute('data-theme', next);
   store.set({ theme: next });
+  return next;
 }
 
 export function toggleTheme() {
-  applyTheme(store.getState().theme === 'dark' ? 'light' : 'dark');
+  const cur = store.getState().theme;
+  const idx = THEMES.indexOf(cur);
+  const next = THEMES[(idx + 1) % THEMES.length];
+  applyTheme(next);
+  showToast(next === 'space' ? 'Space theme on — orbit engaged ✦' : `${next === 'dark' ? 'Dark' : 'Light'} theme on`, 'info');
 }
 
 export function openAuthModal(mode = 'login') {
@@ -220,6 +227,30 @@ export async function uploadProfilePhoto(file) {
   } catch (err) {
     progress.fail(err.message);
     showToast(err.message, 'error');
+  }
+}
+
+/** Saves an adjusted profile photo (pan/zoom/rotate) as a square avatar. */
+export async function saveProfilePhotoItem(item, origin = null) {
+  if (!item || !(item.dataUrl || item.src)) { showToast('Add a photo first', 'warn'); return false; }
+  const progress = showProgress('Updating profile photo');
+  try {
+    progress.update(28, 'Applying position & zoom…');
+    const dataUrl = await renderAdjustedPhoto(item, { square: true, size: 400, quality: 0.85 });
+    progress.update(62, 'Uploading photo…');
+    const uploaded = await uploadImageToDrive(dataUrl, `profile-${Date.now()}.jpg`);
+    const st = store.getState();
+    const profile = { ...st.profile, photo: uploaded.url };
+    writeJSON('gr_profile', profile);
+    store.set({ profile });
+    progress.done('Profile photo updated ✓');
+    burstStars(origin);
+    pushNotification('Your rider card photo is updated', 'bi-person-badge');
+    return true;
+  } catch (err) {
+    progress.fail(err.message);
+    showToast(err.message, 'error');
+    return false;
   }
 }
 

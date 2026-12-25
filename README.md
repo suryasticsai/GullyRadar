@@ -77,6 +77,14 @@ GullyRadar is a hyperlocal community radar for Hyderabad. Open it and you see yo
 - Rider avatars and profile cards everywhere
 - Keyless public-feed fallback via `data/db.yml`
 
+### ✨ Snap-to-Hive, status circles & space theme
+- **Tap-to-post snaps:** tap the camera icon, then tap anywhere on the map — a compose sheet opens pinned to that exact spot with up to 6 photos (drag/zoom/rotate each one), YouTube / Instagram / live-stream / Watch2Gether links, tags and a Hive cross-post toggle
+- **Slide-to-publish:** drag the GullyRadar logo knob right to submit lanes, posts, snaps and profile photos — a star-burst and notification celebrate the post when it lands
+- **Map hover photos:** snaps appear as tiny floating photo pins on the map for 24 hours, then archive into Hive leaving a coloured dot ("expired · archived in Hive" with a Hive link) for a week
+- **Hive status circles:** rider circles on top of Hive open a WhatsApp-style status viewer with progress segments, heart reactions, comments, map jump and Hive link
+- **Rider flip-card:** the physical-card style rider profile flips to reveal a locally generated QR code for the rider's open vehicle ID
+- **Space theme:** light / dark / animated deep-space theme with layered parallax canvas stars, twinkling, nebula drift and shooting stars (respects reduced-motion)
+
 ### 🤖 RAGina · Hyderabad AI guide
 - Curated **Hyderabad knowledge engine** in the browser: L&T Metro Red/Blue/Green lines, every station, interchanges (Ameerpet, JBS Parade Ground, MG Bus Station), TGSRTC hubs, RGIA airport options, area-to-station mapping and food streets
 - Answers render as **generative UI cards**: real tables, option rows, source notes and **clickable markdown/live links** (metro map, TGSRTC, Google Maps traffic/transit/driving, airport, biryani searches)

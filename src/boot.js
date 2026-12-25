@@ -8,9 +8,9 @@ import { initPwa } from './services/pwa.js';
 import { requestGPS, initTapPin } from './services/location.js';
 import { toggleRtcBuses, voteBusOcc } from './services/rtc.js';
 import { startYamlSync } from './services/yaml.js';
-import { refreshRaginaLiveContext } from './services/ragina/engine.js';
+import { refreshRaginaLiveContext, trackBusRoute } from './services/ragina/engine.js';
 import { trackCoords } from './components/map/mapController.js';
-import { trackLane, chatWithLane, openLaneImage, openSnapViewer } from './services/social.js';
+import { trackLane, chatWithLane, openLaneImage, openSnapViewer, openHiveSnap, archiveExpiredSnaps } from './services/social.js';
 
 let booted = false;
 let raginaTimer = null;
@@ -34,6 +34,8 @@ export function bootApp() {
     chatWithLane,
     openLaneImage,
     openSnapViewer,
+    openHiveSnap,
+    trackBusRoute,
   };
 
   initPwa();
@@ -46,6 +48,10 @@ export function bootApp() {
 
   const deepTab = new URLSearchParams(window.location.search).get('tab');
   if (deepTab && TABS.includes(deepTab)) switchTab(deepTab);
+
+  // Archive snaps older than 24h into Hive (map keeps coloured dots), then re-check periodically.
+  archiveExpiredSnaps();
+  setInterval(() => { archiveExpiredSnaps(); }, 120000);
 
   setTimeout(() => { refreshRaginaLiveContext(true); }, 1400);
   if (raginaTimer) clearInterval(raginaTimer);

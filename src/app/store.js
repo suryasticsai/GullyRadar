@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { readJSON, readText, writeJSON } from '../utils/storage.js';
-import { normalizePost, normalizeProfile } from '../utils/models.js';
+import { normalizePost, normalizeProfile, normalizeSnap } from '../utils/models.js';
 import { normalizeVehicle } from '../utils/vehicle.js';
 
 function loadInitial() {
@@ -22,6 +22,7 @@ function loadInitial() {
   if (!Array.isArray(messages)) messages = [];
   let snaps = readJSON('gr_snaps', []);
   if (!Array.isArray(snaps)) snaps = [];
+  snaps = snaps.map(normalizeSnap);
   let myBuses = readJSON('gr_my_buses', []);
   if (!Array.isArray(myBuses)) myBuses = [];
   myBuses = myBuses.map((n) => String(n).replace(/[^\w-]/g, '')).filter(Boolean);
@@ -68,6 +69,9 @@ function loadInitial() {
     aiProactive: [],
     lastAiQuery: '',
     lastAiPlace: null,
+    liveTrack: null,
+    snapArm: false,
+    viewedStories: readJSON('gr_status_seen', []),
     meter: { open: false, running: false, rate: 12, km: 0, secs: 0, startAt: null, lastCoords: null },
     track: { open: false, title: '', meta: '' },
     mapUi: { bearing: 0, zoomIn: true, zoomOut: true },
@@ -126,4 +130,17 @@ export function persistPosts() {
 export function persistLanes() {
   try { writeJSON('gr_lanes', store.state.lanes); }
   catch { /* storage full */ }
+}
+export function persistSnaps() {
+  const snaps = store.state.snaps || [];
+  // Keep the newest snaps; if storage is tight, drop the oldest archived ones.
+  try {
+    if (!writeJSON('gr_snaps', snaps)) throw new Error('quota');
+    return true;
+  } catch {
+    const trimmed = snaps.slice(0, 16);
+    const ok = writeJSON('gr_snaps', trimmed);
+    if (ok) store.set({ snaps: trimmed });
+    return ok;
+  }
 }

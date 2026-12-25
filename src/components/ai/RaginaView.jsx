@@ -16,6 +16,7 @@ function quickAsk(q) {
 export default function RaginaView({ active = true }) {
   const st = useStore();
   const [prompt, setPrompt] = useState('');
+  const [headerMin, setHeaderMin] = useState(true);
   const threadRef = useRef(null);
 
   useEffect(() => {
@@ -32,6 +33,7 @@ export default function RaginaView({ active = true }) {
     const value = prompt.trim();
     if (!value) return;
     setPrompt('');
+    setHeaderMin(true);
     askRagina(value);
   };
 
@@ -47,28 +49,41 @@ export default function RaginaView({ active = true }) {
   return (
     <section id="view-ai" className={`view-section${active ? ' active' : ''}`}>
       <div className="ai-shell">
-        <div className="ai-hero">
+        <div className={`ai-hero${headerMin ? ' minimized' : ''}`}>
           <img src="./gullyradar-logo.png" alt="GullyRadar" />
           <div>
             <h2>RAGina · Hyderabad AI Guide</h2>
             <p>Metro routes, live RTC buses, riders on the map, Sheets data, food &amp; navigation — with actions you can tap.</p>
           </div>
-          <div className="ai-hero-actions">
-            <button type="button" className="btn-outline" onClick={() => exportRaginaThreadHtml()} title="Download the whole chat as a standalone HTML file">
-              <i className="fa-solid fa-file-arrow-down"></i> Save chat
-            </button>
-            <button type="button" className="btn-outline" onClick={() => shareRaginaThread()} title="Share this RAGina conversation">
-              <i className="fa-solid fa-share-nodes"></i> Share
-            </button>
+          {!headerMin && (
+            <div className="ai-hero-actions">
+              <button type="button" className="btn-outline" onClick={() => exportRaginaThreadHtml()} title="Download the whole chat as a standalone HTML file">
+                <i className="fa-solid fa-file-arrow-down"></i> Save chat
+              </button>
+              <button type="button" className="btn-outline" onClick={() => shareRaginaThread()} title="Share this RAGina conversation">
+                <i className="fa-solid fa-share-nodes"></i> Share
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            className="ai-hero-toggle"
+            aria-expanded={!headerMin}
+            onClick={() => setHeaderMin((v) => !v)}
+            title={headerMin ? 'Expand RAGina header, live pulse and suggestions' : 'Minimise the header to see more answers'}
+          >
+            <i className={`fa-solid fa-chevron-${headerMin ? 'down' : 'up'}`}></i> {headerMin ? 'Expand' : 'Minimise'}
+          </button>
+        </div>
+
+        {!headerMin && (
+          <div className="ai-pulse" id="ragina-pulse">
+            <i className="fa-solid fa-satellite-dish"></i>
+            <span id="ragina-pulse-text">{pulseText}</span>
           </div>
-        </div>
+        )}
 
-        <div className="ai-pulse" id="ragina-pulse">
-          <i className="fa-solid fa-satellite-dish"></i>
-          <span id="ragina-pulse-text">{pulseText}</span>
-        </div>
-
-        {(st.aiProactive || []).length > 0 && (
+        {!headerMin && (st.aiProactive || []).length > 0 && (
           <div className="ai-proactive" id="ai-proactive" aria-label="Proactive RAGina suggestions">
             {(st.aiProactive || []).map((a) => (
               <button type="button" className="ai-chip-btn" key={a.key} onClick={() => runAiAction(a.key)}>
@@ -82,10 +97,10 @@ export default function RaginaView({ active = true }) {
           <div className="ai-msg">
             <div className="ai-card">
               <div className="ai-card-head">
-                <img src="./gullyradar-logo.png" alt="" /> RAGina <span className="ai-badge">Hyderabad command centre</span>
+                <img src="./gullyradar-logo.png" alt="" /> RAGina <span className="ai-badge">Hyderabad buddy · live on your map</span>
               </div>
               <div className="ai-card-body">
-                Namaste <i className="fa-solid fa-hand-sparkles"></i> I can see your <strong>Sheets</strong> (Hive posts, open rides/lanes, rider directory, live locations, saved places), <strong>live RTC bus GPS</strong>, and the map. Ask me things like:
+                Hey! <i className="fa-solid fa-hand-sparkles"></i> I'm RAGina — think of me as your Hyderabad friend sitting on this map. I can see <strong>live RTC buses</strong>, riders, Hive posts, open rides and your Sheets data, and I can point at places right here on the map. Try me with:
                 <div className="ai-table-strip">
                   <span className="pill-badge"><i className="fa-solid fa-train-subway"></i>Ameerpet → HITEC City</span>
                   <span className="pill-badge"><i className="fa-solid fa-bus-simple"></i>Live RTC buses near me</span>
@@ -129,7 +144,7 @@ export default function RaginaView({ active = true }) {
             return (
               <div className="ai-msg" key={e.id}>
                 <div className="ai-card" data-ai-id={e.id}>
-                  <div className="ai-card-head"><img src="./gullyradar-logo.png" alt="" /> RAGina <span className="ai-badge">{meta.badge || 'Hyderabad command centre'}</span></div>
+                  <div className="ai-card-head"><img src="./gullyradar-logo.png" alt="" /> RAGina <span className="ai-badge">{meta.badge || 'Hyderabad buddy · live on your map'}</span></div>
                   <div className="ai-card-body">
                     <div dangerouslySetInnerHTML={{ __html: formatRaginaAnswer(e.text || '') }} />
                     {sourceBits.length > 0 && (
@@ -162,6 +177,8 @@ export default function RaginaView({ active = true }) {
           <button type="button" className="map-chip" onClick={() => quickAsk('Nearest metro station to Charminar?')}><i className="fa-solid fa-train"></i>Old city metro</button>
           <button type="button" className="map-chip" onClick={() => quickAsk('Best way to reach RGIA airport from HITEC City?')}><i className="fa-solid fa-plane-departure"></i>RGIA airport</button>
           <button type="button" className="map-chip" onClick={() => quickAsk('Navigate to HITEC City')}><i className="fa-solid fa-diamond-turn-right"></i>Navigate</button>
+          <button type="button" className="map-chip" onClick={() => quickAsk('Navigate to the nearest bus')}><i className="fa-solid fa-bus-simple"></i>Nearest bus</button>
+          <button type="button" className="map-chip" onClick={() => quickAsk('Show Hyderabad places A to Z')}><i className="fa-solid fa-list-ul"></i>Places A–Z</button>
         </div>
 
         <form className="ai-input-bar" onSubmit={submit}>

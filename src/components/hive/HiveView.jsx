@@ -1,15 +1,75 @@
+import { useMemo } from 'react';
 import { useStore } from '../../app/store.js';
 import { switchTab } from '../../app/navigation.js';
 import { openLightbox, openModal, showToast } from '../../app/ui.js';
-import { addComment, deleteComment, deletePost, likePost, openRiderCard, sharePost, toggleComments } from '../../services/social.js';
+import {
+  addComment, buildStatusGroups, deleteComment, deletePost, likePost, openHiveSnap, openRiderCard,
+  openSnapComposer, openSnapViewer, openStatusViewer, sharePost, toggleComments,
+} from '../../services/social.js';
 import { flyTo } from '../map/mapController.js';
-import { fmtDist, isValidLatLng } from '../../utils/format.js';
+import { fmtDist, fmtExpiresIn, isValidLatLng } from '../../utils/format.js';
+import { SNAP_TTL_MS, isSnapExpired } from '../../utils/models.js';
 import Avatar from '../ui/Avatar.jsx';
+import MediaSlider from '../ui/MediaSlider.jsx';
+
+function StatusCircles({ st, groups }) {
+  // People without an active snap/post status still get a ring so they can be reached.
+  const extraPeople = useMemo(() => {
+    const known = new Set(groups.map((g) => g.author));
+    const names = Array.from(new Set([
+      st.profile.name,
+      ...(st.lanes || []).map((l) => l.driver),
+      ...(st.posts || []).map((p) => p.author),
+    ])).filter((n) => n && !known.has(n));
+    return names.slice(0, 8).map((name) => ({
+      author: name,
+      photo: name === st.profile.name ? st.profile.photo || '' : ((st.posts || []).find((p) => p.author === name)?.photo || ''),
+      isMe: name === st.profile.name,
+      empty: true,
+      unseen: false,
+      items: [],
+    }));
+  }, [groups, st.profile, st.lanes, st.posts]);
+
+  const circles = [...groups, ...extraPeople];
+  if (!circles.length) return null;
+
+  return (
+    <div className="stories-row" id="hive-stories" aria-label="Hive status circles">
+      {circles.map((g) => (
+        <button
+          type="button"
+          className={`story-item hive-status-item${g.unseen ? ' unseen' : ''}${g.isMe ? ' me' : ''}${g.empty ? ' empty' : ''}`}
+          key={g.author}
+          onClick={() => {
+            if (g.empty) openRiderCard(g.author, g.photo || '');
+            else openStatusViewer(g.author);
+          }}
+          title={g.empty ? `Open ${g.author}'s rider card` : `View ${g.author}'s status`}
+        >
+          <span className="story-ring">
+            <span className="story-inner">
+              {g.photo
+                ? <img src={g.photo} alt="" loading="lazy" />
+                : <Avatar name={g.author} size="lg" />}
+            </span>
+            {g.unseen && g.items.length > 0 && <span className="status-count-badge">{g.items.length}</span>}
+            {g.isMe && <span className="status-add-dot" aria-hidden="true"><i className="bi bi-plus"></i></span>}
+          </span>
+          <span className="story-name">{g.isMe ? 'Your status' : g.author}</span>
+          {!g.empty && <span className="status-item-caption">{g.items[g.items.length - 1]?.category || 'Status'}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function HiveView({ active = true }) {
   const st = useStore();
-  const posts = (st.posts || []).filter((p) => !p.expiresAt || Number(p.expiresAt) > Date.now());
-  const drivers = Array.from(new Set([st.profile.name, ...(st.lanes || []).map((l) => l.driver)])).filter(Boolean).slice(0, 8);
+  const now = Date.now();
+  const posts = (st.posts || []).filter((p) => !p.expiresAt || Number(p.expiresAt) > now);
+  const groups = useMemo(() => buildStatusGroups(st, now), [st.snaps, st.posts, st.viewedStories, st.profile]);
+  const activeSnaps = (st.snaps || []).filter((s) => !s.archived && !isSnapExpired(s, now)).length;
 
   const locatePost = (p) => {
     if (!isValidLatLng(Number(p.lat), Number(p.lng))) { showToast('No location attached', 'warn'); return; }
@@ -20,30 +80,37 @@ export default function HiveView({ active = true }) {
   return (
     <section id="view-hive" className={`view-section${active ? ' active' : ''}`}>
       <div className="container-max">
-        <div className="stories-row" id="hive-stories">
-          {drivers.map((name, i) => (
-            <div className="story-item" key={`${name}-${i}`} onClick={() => openRiderCard(name, name === st.profile.name ? st.profile.photo : '')}>
-              <div className="story-ring">
-                <div className="story-inner" style={{ overflow: 'hidden' }}>
-                  {name === st.profile.name && st.profile.photo
-                    ? <img className="avatar-img lg" src={st.profile.photo} alt={name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    : <Avatar name={name} size="lg" />}
-                </div>
-              </div>
-              <span className="story-name">{name}</span>
-            </div>
-          ))}
+        <div className="hive-topline">
+          <div>
+            <h2 className="hive-title">The Hive</h2>
+            <p className="hive-subtitle">
+              Status circles, community posts &amp; map snaps
+              {activeSnaps > 0 ? ` · ${activeSnaps} live on the map` : ''}
+            </p>
+          </div>
+          <div className="hive-topline-actions">
+            <button className="btn-outline" onClick={() => openSnapComposer()}><i className="bi bi-camera-fill"></i> Snap to map</button>
+            <button className="btn-primary-grad" onClick={() => openModal('post')}><i className="bi bi-pencil-square"></i> New Post</button>
+          </div>
         </div>
 
-        <div className="card">
-          <div className="card-body" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+        <StatusCircles st={st} groups={groups} />
+
+        <div className="card hive-hero-card">
+          <div className="card-body" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
             <div>
-              <h3 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 700, fontSize: '1.15rem' }} id="hive-greeting">
+              <h3 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 700, fontSize: '1.1rem' }} id="hive-greeting">
                 Hey {st.profile.name}, welcome to Hyderabad GullyRadar <i className="fa-solid fa-hand-sparkles"></i>
               </h3>
-              <p style={{ fontSize: '0.82rem', color: 'var(--muted)', marginTop: 4 }}>Share local traffic alerts, meetup spots, or commute updates.</p>
+              <p style={{ fontSize: '0.82rem', color: 'var(--muted)', marginTop: 4 }}>
+                Tap a glowing circle to open a status story — heart it, comment, or jump to its map pin. Map snaps hover as tiny photos for 24h, then archive here as coloured dots.
+              </p>
             </div>
-            <button className="btn-primary-grad" onClick={() => openModal('post')}><i className="bi bi-pencil-square"></i> New Post</button>
+            <div className="hive-quick-actions">
+              <button className="btn-outline" onClick={() => { switchTab('map'); showToast('Tap anywhere on the map to drop a photo snap', 'info'); }}>
+                <i className="bi bi-geo-alt"></i> Tap map to snap
+              </button>
+            </div>
           </div>
         </div>
 
@@ -58,8 +125,13 @@ export default function HiveView({ active = true }) {
             const liked = (p.likedBy || []).includes(st.profile.name);
             const isMine = p.author === st.profile.name;
             const comments = p.comments || [];
+            const images = Array.isArray(p.images) && p.images.length ? p.images : (p.img ? [p.img] : []);
+            const links = Array.isArray(p.links) ? p.links : [];
+            const tags = Array.isArray(p.tags) ? p.tags : [];
+            const focused = st.hiveFocusPostId === p.id;
+            const snapLive = p.archivedSnap || (p.snapId && (st.snaps || []).some((s) => s.id === p.snapId && !s.archived && !isSnapExpired(s, now)));
             return (
-              <div className="card" key={p.id}>
+              <div className={`card hive-post-card${focused ? ' focus-flash' : ''}`} key={p.id} id={`post-${p.id}`}>
                 <div className="card-body">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 8 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }} onClick={() => openRiderCard(p.author, p.photo || '')}>
@@ -70,6 +142,7 @@ export default function HiveView({ active = true }) {
                       </div>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      {p.archivedSnap && <span className="pill-badge amber" style={{ fontSize: '.66rem' }}><i className="bi bi-hourglass-bottom"></i> Archived snap</span>}
                       <span className="pill-badge">{p.tag}</span>
                       {p.expiresAt ? (
                         <span className="pill-badge amber" style={{ fontSize: '.66rem' }}>
@@ -78,11 +151,29 @@ export default function HiveView({ active = true }) {
                       ) : null}
                     </div>
                   </div>
-                  <h4 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 700, marginBottom: 4 }}>{p.title}</h4>
-                  <p style={{ fontSize: '0.84rem', color: 'var(--muted)', whiteSpace: 'pre-line' }}>{p.body}</p>
-                  {p.img && (
-                    <div className="post-media" onClick={() => openLightbox(p.img, p.title)}>
-                      <img src={p.img} alt="Hive photo" loading="lazy" />
+                  <h4 className="hive-post-title">{p.title}</h4>
+                  <p className="hive-post-body">{p.body}</p>
+                  {images.length > 0 && (
+                    <MediaSlider
+                      images={images}
+                      alt={p.title || 'Hive photo'}
+                      className="hive-slider"
+                      onOpen={(src) => openModal('lightbox', { src, images, caption: p.title || p.body || 'Hive photo' })}
+                    />
+                  )}
+                  {tags.length > 0 && (
+                    <div className="pill-row">
+                      {tags.map((t) => <span className="pill-badge subtle" key={t}>#{t}</span>)}
+                    </div>
+                  )}
+                  {links.length > 0 && (
+                    <div className="link-chip-row">
+                      {links.map((l) => (
+                        <a key={l.url} className="link-chip" href={l.url} target="_blank" rel="noopener noreferrer">
+                          <i className={`bi ${/youtu/i.test(l.url) ? 'bi-youtube' : /instagram/i.test(l.url) ? 'bi-instagram' : /watch2|w2g/i.test(l.url) ? 'bi-people' : /live|stream|m3u8/i.test(l.url) ? 'bi-broadcast' : 'bi-link-45deg'}`}></i>
+                          {l.label || 'Link'}
+                        </a>
+                      ))}
                     </div>
                   )}
                   <div className="post-actions">
@@ -95,6 +186,14 @@ export default function HiveView({ active = true }) {
                     <button className="action-btn" onClick={() => sharePost(p.id)}><i className="bi bi-share"></i> Share</button>
                     {p.lat != null && p.lng != null && (
                       <button className="action-btn" onClick={() => locatePost(p)}><i className="bi bi-geo-alt"></i> On map</button>
+                    )}
+                    {p.snapId && (
+                      <button className="action-btn" onClick={() => { const snap = (st.snaps || []).find((s) => s.id === p.snapId); if (snap) openSnapViewer(snap.id); else showToast('Snap details archived', 'info'); }}>
+                        <i className="bi bi-camera"></i> Snap
+                      </button>
+                    )}
+                    {p.snapId && (
+                      <button className="action-btn" onClick={() => openHiveSnap(p.snapId)}><i className="bi bi-hash"></i> Link</button>
                     )}
                     {isMine && (
                       <button className="action-btn danger" onClick={() => deletePost(p.id)}><i className="bi bi-trash"></i> Delete</button>
@@ -159,4 +258,4 @@ export default function HiveView({ active = true }) {
   );
 }
 
-export { fmtDist };
+export { fmtDist, fmtExpiresIn, SNAP_TTL_MS };

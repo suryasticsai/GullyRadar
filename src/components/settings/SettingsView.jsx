@@ -2,15 +2,17 @@ import { useEffect, useState } from 'react';
 import { useStore } from '../../app/store.js';
 import { appsScriptUrl } from '../../services/api.js';
 import {
-  clearBackendSettings, clearLocalData, copyMyOpenId, handleSettingsAuth, saveBackendSettings,
-  saveProfile, setAutoFollow, setNotificationsEnabled, shareInviteLink, testBackendConnection,
-  toggleGhostMode, uploadProfilePhoto,
+  applyTheme, clearBackendSettings, clearLocalData, copyMyOpenId, handleSettingsAuth, saveBackendSettings,
+  saveProfile, saveProfilePhotoItem, setAutoFollow, setNotificationsEnabled, shareInviteLink,
+  testBackendConnection, toggleGhostMode,
 } from '../../services/account.js';
 import { installPwa } from '../../services/pwa.js';
 import { setMapTheme } from '../map/mapController.js';
 import { myVehicle } from '../../utils/vehicle.js';
 import { openRiderCard } from '../../services/social.js';
 import Avatar from '../ui/Avatar.jsx';
+import PhotoUploader from '../ui/PhotoUploader.jsx';
+import SlideToSubmit from '../ui/SlideToSubmit.jsx';
 
 export default function SettingsView({ active = true }) {
   const st = useStore();
@@ -18,6 +20,9 @@ export default function SettingsView({ active = true }) {
   const [form, setForm] = useState({ name: '', vehicle: '', upi: '', sosPhone: '', bio: '', phone: '' });
   const [appsUrl, setAppsUrl] = useState('');
   const [savedUrl, setSavedUrl] = useState('');
+  const [photoItems, setPhotoItems] = useState([]);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoReset, setPhotoReset] = useState(0);
 
   useEffect(() => {
     setForm({
@@ -55,22 +60,39 @@ export default function SettingsView({ active = true }) {
               <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--muted)' }}>Display Name</label>
               <input type="text" id="set-name" className="form-input" placeholder="Your name" value={form.name} onChange={setField('name')} />
             </div>
-            <div className="photo-settings-row">
-              {p.photo ? <Avatar name={p.name} photo={p.photo} size="lg" /> : null}
-              <div style={{ flex: 1 }}>
-                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--muted)' }}>Profile Photo (auto-cropped square)</label>
-                <input
-                  type="file"
-                  id="set-photo-input"
-                  className="form-input"
-                  accept="image/*"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) uploadProfilePhoto(f);
-                    e.target.value = '';
+            <div className="photo-settings-block">
+              <div className="photo-settings-row">
+                {p.photo ? <Avatar name={p.name} photo={p.photo} size="xl" /> : <Avatar name={p.name} size="xl" />}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--muted)' }}>Rider Card / Profile Photo</label>
+                  <PhotoUploader
+                    items={photoItems}
+                    onChange={setPhotoItems}
+                    max={1}
+                    square
+                    inputId="set-photo-input"
+                    previewId="set-photo-preview"
+                    label="Upload rider photo"
+                    hint="Drag to position · slide to zoom · rotate · cropped square"
+                  />
+                </div>
+              </div>
+              {photoItems.length > 0 && (
+                <SlideToSubmit
+                  id="settings-photo-slide"
+                  label="Slide right to save photo"
+                  busy={photoBusy}
+                  resetKey={photoReset}
+                  onSubmit={async () => {
+                    if (photoBusy) return;
+                    setPhotoBusy(true);
+                    const ok = await saveProfilePhotoItem(photoItems[0]);
+                    setPhotoBusy(false);
+                    setPhotoReset((k) => k + 1);
+                    if (ok) setPhotoItems([]);
                   }}
                 />
-              </div>
+              )}
             </div>
             <div>
               <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--muted)' }}>Vehicle Registration Number (Open Chat ID)</label>
@@ -112,6 +134,17 @@ export default function SettingsView({ active = true }) {
         <div className="card">
           <div className="card-header"><h4><i className="bi bi-sliders"></i> Map &amp; Privacy</h4></div>
           <div className="card-body" style={{ display: 'grid', gap: '0.85rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>App Theme</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>Light, dark, or animated deep-space starfield</div>
+              </div>
+              <select id="set-theme" className="form-input" style={{ width: 'auto' }} value={st.theme} onChange={(e) => applyTheme(e.target.value)}>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+                <option value="space">Space ✦</option>
+              </select>
+            </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>Map Style</div>

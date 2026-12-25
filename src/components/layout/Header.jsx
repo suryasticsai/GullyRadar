@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../../app/store.js';
 import { openModal, openNotifications } from '../../app/ui.js';
 import { switchTab } from '../../app/navigation.js';
-import { handleSettingsAuth, openAuthModal, toggleTheme } from '../../services/account.js';
+import { applyTheme, handleSettingsAuth, openAuthModal, toggleTheme } from '../../services/account.js';
 import { requestGPS } from '../../services/location.js';
 import { openRiderCard } from '../../services/social.js';
 import { installPwa } from '../../services/pwa.js';
@@ -12,6 +12,8 @@ export default function Header() {
   const st = useStore();
   const [menuOpen, setMenuOpen] = useState(false);
   const wrapRef = useRef(null);
+  const menuRef = useRef(null);
+  const menuDrag = useRef(null);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -21,6 +23,24 @@ export default function Header() {
     document.addEventListener('click', onDocClick);
     return () => document.removeEventListener('click', onDocClick);
   }, [menuOpen]);
+
+  const onMenuGrabDown = (e) => {
+    menuDrag.current = { y: e.clientY, dy: 0 };
+    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
+  };
+  const onMenuGrabMove = (e) => {
+    if (!menuDrag.current || !menuRef.current) return;
+    const dy = Math.max(0, e.clientY - menuDrag.current.y);
+    menuDrag.current.dy = dy;
+    menuRef.current.style.transform = `translateY(${dy}px)`;
+  };
+  const onMenuGrabEnd = () => {
+    if (!menuDrag.current) return;
+    const { dy } = menuDrag.current;
+    menuDrag.current = null;
+    if (menuRef.current) menuRef.current.style.transform = '';
+    if (dy > 46) setMenuOpen(false);
+  };
 
   const closeMenu = () => setMenuOpen(false);
   const go = (tab) => { closeMenu(); switchTab(tab); };
@@ -48,8 +68,8 @@ export default function Header() {
           <i className="bi bi-stars" style={{ color: 'var(--primary)' }}></i>
         </button>
 
-        <button className="btn-icon header-theme-btn" onClick={toggleTheme} title="Toggle Light/Dark Theme">
-          <i className={`bi ${st.theme === 'dark' ? 'bi-sun-fill' : 'bi-moon-stars'}`}></i>
+        <button className="btn-icon header-theme-btn" onClick={toggleTheme} title={`Theme: ${st.theme === 'space' ? 'Space' : st.theme === 'dark' ? 'Dark' : 'Light'} — tap to switch`}>
+          <i className={`bi ${st.theme === 'space' ? 'bi-rocket-takeoff-fill' : st.theme === 'dark' ? 'bi-sun-fill' : 'bi-moon-stars'}`}></i>
         </button>
 
         <button className="btn-icon" onClick={openNotifications} title="Notifications">
@@ -78,11 +98,23 @@ export default function Header() {
           </button>
 
           {menuOpen && (
-            <div id="avatar-menu" className="gr-menu" role="menu">
+            <div id="avatar-menu" className="gr-menu" role="menu" ref={menuRef}>
+              <div
+                className="gr-menu-grab"
+                title="Pull down to close"
+                onPointerDown={onMenuGrabDown}
+                onPointerMove={onMenuGrabMove}
+                onPointerUp={onMenuGrabEnd}
+                onPointerCancel={onMenuGrabEnd}
+              >
+                <span className="gr-menu-grip" aria-hidden="true" />
+                <span className="gr-menu-title">Menu</span>
+              </div>
               <button onClick={() => go('settings')}><i className="bi bi-sliders"></i> Settings</button>
               <button onClick={() => { closeMenu(); openModal('prefs'); }}><i className="bi bi-gear"></i> Preferences</button>
               <button onClick={() => { closeMenu(); openRiderCard(st.profile.name, st.profile.photo); }}><i className="bi bi-person-vcard"></i> My rider card</button>
               <button onClick={() => { closeMenu(); toggleTheme(); }}><i className="bi bi-circle-half"></i> Toggle theme</button>
+              <button onClick={() => { closeMenu(); applyTheme('space'); }}><i className="bi bi-rocket-takeoff"></i> Space theme</button>
               <button id="install-menu-btn" onClick={() => { closeMenu(); installPwa(); }}><i className="bi bi-download"></i> Install app</button>
               <button
                 id="avatar-auth-action"

@@ -39,3 +39,18 @@ export function fmtDist(meters) {
   if (meters == null || !Number.isFinite(meters)) return '—';
   return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`;
 }
+
+export function compassLabel(deg) {
+  const raw = Number(deg);
+  if (!Number.isFinite(raw)) return '—';
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  return dirs[Math.round((((raw % 360) + 360) % 360) / 45) % 8];
+}
+
+export function fmtExpiresIn(ms) {
+  const diff = Math.max(0, Number(ms) || 0);
+  if (!diff) return 'expired';
+  const mins = Math.round(diff / 60000);
+  if (mins < 60) return `${mins} min`;
+  return `${Math.round(mins / 60)} h`;
+}

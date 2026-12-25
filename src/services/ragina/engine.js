@@ -5,13 +5,14 @@ import { appsScriptUrl, backendFetchJson, backendGet, backendPost } from '../api
 import { fetchRtcBusList, toggleRtcBuses, busRouteMatches } from '../rtc.js';
 import { fetchRaginaSheetContext, cleanCell, computeRaginaPulse } from './sheets.js';
 import {
-  HY_LINKS, HY_METRO_LINES, HY_METRO_UNDER_CONSTRUCTION, HY_FOOD_AREAS,
-  stationIndex, matchHyPlaces, areaMetroForText, hyMapsUrl, hySearchUrl,
-  buildMetroRoute, fetchOsrmDrive, faT, vehicleTypeInfo, haversineM, isValidLatLng, normalizeVehicle,
+  HY_LINKS, HY_METRO_LINES, HY_METRO_UNDER_CONSTRUCTION, HY_FOOD_AREAS, HY_PLACES_AZ,
+  stationIndex, matchHyPlaces, azPlaces, areaMetroForText, hyMapsUrl, hySearchUrl,
+  buildMetroRoute, fetchOsrmDrive, placeByName, faT, vehicleTypeInfo, haversineM, isValidLatLng, normalizeVehicle,
 } from './guide.js';
 import { placeActionsFor } from './shared.js';
+import { compassLabel } from '../../utils/format.js';
 import { myVehicle } from '../../utils/vehicle.js';
-import { flyTo, trackCoords } from '../../components/map/mapController.js';
+import { flyTo, trackCoords, focusLiveTrack } from '../../components/map/mapController.js';
 
 const aiActionRegistry = new Map();
 let aiActionSeq = 0;
@@ -71,18 +72,123 @@ export async function refreshRaginaLiveContext(force = false) {
   store.commit();
 }
 
-export async function trackBusRoute(route) {
+/* ---------- bearing + next-landmark prediction for live buses ---------- */
+function bearingBetween(lat1, lng1, lat2, lng2) {
+  const toRad = (d) => d * Math.PI / 180;
+  const dLng = toRad(Number(lng2) - Number(lng1));
+  const y = Math.sin(dLng) * Math.cos(toRad(Number(lat2)));
+  const x = Math.cos(toRad(Number(lat1))) * Math.sin(toRad(Number(lat2)))
+    - Math.sin(toRad(Number(lat1))) * Math.cos(toRad(Number(lat2))) * Math.cos(dLng);
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+function angleDiff(a, b) {
+  let d = Math.abs((Number(a) || 0) - (Number(b) || 0)) % 360;
+  return d > 180 ? 360 - d : d;
+}
+/** Nearest known Hyderabad landmark roughly ahead of a moving bus (direction cue, not a stop). */
+export function predictedAheadLandmark(bus) {
+  const lat = Number(bus?.lat), lng = Number(bus?.lon != null ? bus.lon : bus?.lng);
+  const bearing = Number(bus?.bearing) || 0;
+  if (!isValidLatLng(lat, lng)) return null;
+  const seen = new Set();
+  let best = null;
+  HY_PLACES_AZ.forEach((pl) => {
+    const key = String(pl.name || '').toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    const dist = haversineM(lat, lng, Number(pl.lat), Number(pl.lng));
+    if (dist < 250 || dist > 6000) return;
+    const brg = bearingBetween(lat, lng, Number(pl.lat), Number(pl.lng));
+    const diff = angleDiff(brg, bearing);
+    if (diff > 45) return;
+    const score = dist + diff * 60;
+    if (!best || score < best.score) best = { name: pl.name, dist, bearing: brg, score };
+  });
+  return best;
+}
+export function busNextStopLabel(bus) {
+  const fed = bus?.next_stop || bus?.nextStop || bus?.next_stop_name || bus?.nextStopName || '';
+  if (fed) return String(fed);
+  const ahead = predictedAheadLandmark(bus);
+  return ahead ? `heading toward ${ahead.name} (~${fmtDistLocal(ahead.dist)} ahead)` : '';
+}
+function fmtDistLocal(meters) {
+  if (meters == null || !Number.isFinite(meters)) return '—';
+  return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`;
+}
+function stationPlaceFor(stationName) {
+  const p = placeByName(stationName);
+  return p ? { name: p.name, lat: Number(p.lat), lng: Number(p.lng) } : null;
+}
+
+/* ---------- in-app map navigation & live bus following ---------- */
+function navigateOnMapTo(dest, mode = 'driving') {
+  const name = dest?.name || 'destination';
+  const lat = Number(dest?.lat), lng = Number(dest?.lng);
+  if (!isValidLatLng(lat, lng)) return false;
+  store.set({
+    lastAiNav: { label: name, lat, lng, mode, at: Date.now() },
+    lastAiPlace: { name, lat, lng },
+  });
+  switchTab('map');
+  flyTo(lat, lng, 15);
+  trackCoords(lat, lng, `RAGina route → ${name}`, 'OSRM live route on GullyRadar map');
+  showToast(`Drawing route to ${name} on your Pulse Map`, 'success');
+  return true;
+}
+
+export async function trackBusRoute(route, busReg = '') {
   const want = String(route || '').trim();
-  let list = Array.isArray(store.getState().rtcBuses) && store.getState().rtcBuses.length ? store.getState().rtcBuses : await fetchRtcBusList(true);
-  let bus = list.find((b) => String(b.route).toUpperCase() === want.toUpperCase());
-  if (!bus) bus = list.find((b) => busRouteMatches(b.route, want));
+  let list = Array.isArray(store.getState().rtcBuses) && store.getState().rtcBuses.length
+    ? store.getState().rtcBuses
+    : await fetchRtcBusList(true);
+  let bus = busReg ? list.find((b) => String(b.bus || '').toUpperCase() === String(busReg).toUpperCase()) : null;
+  if (!bus && want) bus = list.find((b) => String(b.route).toUpperCase() === want.toUpperCase());
+  if (!bus && want) bus = list.find((b) => busRouteMatches(b.route, want));
   if (!bus) {
     showToast(`No active RTC bus ${want || ''} right now`.trim(), 'warn');
     return false;
   }
   if (!store.getState().showRtcBuses) toggleRtcBuses();
+  const coords = store.getState().coords;
+  const dist = haversineM(coords.lat, coords.lng, Number(bus.lat), Number(bus.lon));
+  const bearing = Number(bus.bearing) || 0;
+  const nextStop = bus.next_stop || bus.nextStop || bus.next_stop_name || bus.nextStopName || '';
+  store.set({
+    liveTrack: {
+      bus: bus.bus || '', route: bus.route || '', lat: Number(bus.lat), lon: Number(bus.lon),
+      bearing, speed_kmh: Number(bus.speed_kmh) || 0, fix_age_s: Number(bus.fix_age_s) || 0,
+      status: bus.status || '', next_stop: nextStop, next_stop_label: busNextStopLabel(bus), startedAt: Date.now(),
+    },
+  });
   switchTab('map');
-  await trackCoords(bus.lat, bus.lon, `RTC ${bus.route} (${bus.bus || 'bus'})`, `${Math.round(Number(bus.speed_kmh) || 0)} km/h`);
+  await new Promise((resolve) => setTimeout(resolve, 180));
+  flyTo(Number(bus.lat), Number(bus.lon), 15);
+  const distTxt = dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`;
+  showToast(`Following RTC ${bus.route}${bus.bus ? ` (${bus.bus})` : ''} · ${distTxt} away · heading ${compassLabel(bearing)} ${Math.round(bearing)}°`, 'success');
+  logEvent(`RAGina following live RTC ${bus.route} ${bus.bus || ''}`.trim(), 'info');
+  return true;
+}
+
+export function navigateToBus(route, busReg = '') {
+  const want = String(route || '').trim();
+  const reg = String(busReg || '').trim();
+  const list = Array.isArray(store.getState().rtcBuses) ? store.getState().rtcBuses : [];
+  let bus = reg ? list.find((b) => String(b.bus || '').toUpperCase() === reg.toUpperCase()) : null;
+  if (!bus && want) bus = list.find((b) => String(b.route).toUpperCase() === want.toUpperCase()) || list.find((b) => busRouteMatches(b.route, want));
+  if (!bus) { showToast(`No active RTC bus ${want || ''} in the live feed right now`.trim(), 'warn'); return false; }
+  const lat = Number(bus.lat), lng = Number(bus.lon);
+  if (!isValidLatLng(lat, lng)) return false;
+  store.set({
+    liveTrack: {
+      bus: bus.bus || '', route: bus.route || '', lat, lon: lng,
+      bearing: Number(bus.bearing) || 0, speed_kmh: Number(bus.speed_kmh) || 0,
+      fix_age_s: Number(bus.fix_age_s) || 0, status: bus.status || '', next_stop_label: busNextStopLabel(bus), startedAt: Date.now(),
+    },
+  });
+  switchTab('map');
+  trackCoords(lat, lng, `Route to live RTC ${bus.route}${bus.bus ? ` (${bus.bus})` : ''}`, 'following bus on map');
+  showToast(`Routing to RTC ${bus.route}${bus.bus ? ` · ${bus.bus}` : ''} on your map`, 'success');
   return true;
 }
 
@@ -103,20 +209,12 @@ export function runAiAction(key) {
     return;
   }
   if (a.type === 'navigate') {
-    if (!isValidLatLng(Number(a.lat), Number(a.lng))) return;
-    const coords = store.getState().coords;
-    store.set({ lastAiNav: { label: a.name, lat: Number(a.lat), lng: Number(a.lng), at: Date.now() } });
-    const url = `${HY_LINKS.mapsDir}&origin=${coords.lat},${coords.lng}&destination=${Number(a.lat)},${Number(a.lng)}&travelmode=${encodeURIComponent(a.mode || 'driving')}`;
-    try {
-      const win = window.open(url, '_blank', 'noopener,noreferrer');
-      if (!win) logEvent('Navigation popup blocked — allowing popups is recommended', 'warn');
-    } catch (e) { logEvent(`Navigation open failed: ${e.message}`, 'warn'); }
-    showToast(`Opening Google Maps navigation to ${a.name}`, 'success');
+    navigateOnMapTo({ name: a.name, lat: Number(a.lat), lng: Number(a.lng) }, a.mode || 'driving');
     return;
   }
   if (a.type === 'preview_route') {
     if (!isValidLatLng(Number(a.lat), Number(a.lng))) return;
-    trackCoords(Number(a.lat), Number(a.lng), `RAGina route → ${a.name}`, 'navigation preview');
+    navigateOnMapTo({ name: a.name, lat: Number(a.lat), lng: Number(a.lng) }, 'driving');
     return;
   }
   if (a.type === 'show_rtc') {
@@ -126,7 +224,9 @@ export function runAiAction(key) {
     showToast('Active RTC buses on the Pulse Map', 'info');
     return;
   }
-  if (a.type === 'track_bus') { trackBusRoute(a.route || ''); return; }
+  if (a.type === 'track_bus') { trackBusRoute(a.route || '', a.bus || ''); return; }
+  if (a.type === 'navigate_bus') { navigateToBus(a.route || '', a.bus || ''); return; }
+  if (a.type === 'focus_track') { focusLiveTrack(true); return; }
   if (a.type === 'chat_vehicle') {
     switchTab('chat');
     store.set({ chatTargetInput: a.vehicle || '', chatPeer: a.vehicle ? `gr-veh-${normalizeVehicle(a.vehicle)}` : '' });
@@ -186,7 +286,7 @@ export async function buildNavigationAnswer(destQuery) {
   const timeTxt = drive ? `~${Math.max(1, Math.round(drive.min))} min by road (live OSRM estimate)` : 'Tap Navigate for live traffic time';
   const actions = placeActions(dest);
   return {
-    text: `**Navigation to ${dest.name}**\n\n| Field | Details |\n| --- | --- |\n| Destination | ${dest.name}${dest.fullName ? ` — ${cleanCell(dest.fullName, 100)}` : ''} |\n| From | Your current pin (${origin.lat.toFixed(4)}, ${origin.lng.toFixed(4)}) |\n| Distance | ${distTxt} |\n| ETA | ${timeTxt} |\n| Live map | [Google Maps directions](${hyMapsUrl(null, dest, 'driving')}) · [Transit](${hyMapsUrl(null, dest, 'transit')}) |\n\nTap **Navigate** for turn-by-turn Google Maps, **Preview route** to draw the OSRM line on the GullyRadar Pulse Map, or **Open map** to focus the destination pin.\n\n_Use the live Google Maps link for current traffic, diversions and ETAs._`,
+    text: `**Getting to ${dest.name}**\n\n| | |\n| --- | --- |\n| Destination | ${dest.name}${dest.fullName ? ` — ${cleanCell(dest.fullName, 100)}` : ''} |\n| Starting from | Your current pin (${origin.lat.toFixed(4)}, ${origin.lng.toFixed(4)}) |\n| Distance | ${distTxt} |\n| ETA | ${timeTxt} |\n| Live map | [Google Maps directions](${hyMapsUrl(null, dest, 'driving')}) · [Transit](${hyMapsUrl(null, dest, 'transit')}) |\n\nTap **Navigate** and I'll draw the live OSRM route right on your GullyRadar map (no leaving the app), **Open map** to focus the pin, or **Preview route** to see distance and time.\n\n_Use the live Google Maps link if you want current traffic, diversions and ETAs._`,
     place: dest,
     meta: { source: dest.source === 'Saved place' ? 'Sheets POIs + OSRM' : 'Navigation + OSRM', nav: { label: dest.name, lat: dest.lat, lng: dest.lng }, actions },
   };
@@ -212,10 +312,18 @@ export function nearestMetroAnswer(place, query) {
     return `| ${faT(line?.icon || 'train-subway', line?.color || '#2563eb')} ${ln} | ${near} |`;
   }).join('\n');
   return {
-    text: `**Nearest metro station to ${label}**\n\n| Line | Route |\n| --- | --- |\n${lineRows}\n\n${area.note}\n\n[Open metro network map](${HY_LINKS.metroMap}) · [Plan live transit route in Google Maps](${hyMapsUrl(null, place, 'transit')})\n\n_Metro stations and lines: L&T Metro Hyderabad. Check live timings and fares on the official links._`,
+    text: `**Nearest metro station to ${label}**\n\nGood news first: the closest station that is actually running is **${station}** — I'll pin that one on your map, not a station that isn't open yet.\n\n| Line | Route |\n| --- | --- |\n${lineRows}\n\n${area.note}\n\nTap **Show ${station} on map** below to see it inside GullyRadar, or check [the official metro network map](${HY_LINKS.metroMap}) for live timings and fares._`,
     place: place || null,
-    meta: { source: 'Hyderabad metro guide', actions: placeActions(place) },
+    meta: { source: 'Hyderabad metro guide', actions: nearestStationActions(station, place) },
   };
+}
+
+function nearestStationActions(stationName, landmark) {
+  const acts = [];
+  const sp = stationPlaceFor(stationName);
+  if (sp) acts.push({ type: 'open_map', label: `Show ${sp.name} on map`, icon: 'map-location-dot', lat: sp.lat, lng: sp.lng, name: sp.name, zoom: 15 });
+  if (landmark && (!sp || landmark.name !== sp.name)) acts.push(...placeActions(landmark).slice(0, 2));
+  return acts;
 }
 
 export function metroOverviewText(prefix = '') {
@@ -271,8 +379,11 @@ export async function routeAnswer(q, places) {
   }
   const transitUrl = hyMapsUrl(originPlace, destPlace, 'transit');
   const driveUrl = hyMapsUrl(originPlace, destPlace, 'driving');
+  const chainNote = metroRoute && Array.isArray(metroRoute.path) && metroRoute.path.length > 1
+    ? `**Stop by stop (${metroRoute.path.length - 1} stops):** ${metroRoute.path.join(' → ')}\n\n`
+    : '';
   const bestMetroNote = metroRoute
-    ? `**Best metro bet:** ${metroRoute.lineNames}${metroRoute.interchanges ? ` — change at ${metroRoute.interchangeStation}` : ''}, ${metroRoute.stops} stops.\n\n`
+    ? `**Easiest way:** ${metroRoute.lineNames}${metroRoute.interchanges ? ` — hop off at ${metroRoute.interchangeStation} and change trains there` : ''}, ${metroRoute.stops} stops. ${chainNote}`
     : '';
   const oldCityNote = /charminar|old city|laad bazaar|chowmahalla|shalibanda|falaknuma|salarjung|jungammetta|shamshergunj/i.test(`${q} ${toLabel}`)
     ? `${HY_METRO_UNDER_CONSTRUCTION}\n\n`
@@ -280,8 +391,18 @@ export async function routeAnswer(q, places) {
   return {
     text: `**${fromLabel} → ${toLabel}**\n\n${bestMetroNote}${oldCityNote}| Option | Route | Time | Approx fare |\n| --- | --- | --- | --- |\n${rows.join('\n')}\n\n**Live directions:** [Google Maps transit](${transitUrl}) · [Google Maps driving](${driveUrl}) · [Metro network map](${HY_LINKS.metroMap}) · [TGSRTC buses](${HY_LINKS.tgsrtc})\n\n_Metro lines are curated from L&T Metro Hyderabad; road distance uses the keyless OSRM public route service. Timings and fares vary with traffic — tap the live links before leaving._`,
     place: destPlace,
-    meta: { source: 'Hyderabad metro guide + OSRM', actions: placeActions(destPlace) },
+    meta: { source: 'Hyderabad metro guide + OSRM', actions: routeMapActions(destPlace, destArea) },
   };
+}
+
+function routeMapActions(destPlace, destArea) {
+  const acts = [];
+  const sp = destArea && destArea.station ? stationPlaceFor(destArea.station) : null;
+  if (sp && sp.name !== destPlace.name) {
+    acts.push({ type: 'open_map', label: `Show ${sp.name} on map`, icon: 'map-location-dot', lat: sp.lat, lng: sp.lng, name: sp.name, zoom: 15 });
+  }
+  acts.push(...placeActions(destPlace));
+  return acts.slice(0, 4);
 }
 
 export function airportAnswer(places) {
@@ -392,18 +513,21 @@ export function liveBusesAnswerLocal(buses, question) {
   })).sort((x, y) => x.dist - y.dist);
   const shown = items.slice(0, 8);
   let text = `**Live TGSRTC buses${filter ? ' · route ' + cleanCell(filter, 12) : ''}**\n\n`;
-  text += `| Route | Bus / reg | Speed | GPS age | Distance | Open |\n| --- | --- | --- | --- | --- | --- |\n`;
+  text += `| Route | Bus / reg | Speed | Heading | Distance from you | Next |\n| --- | --- | --- | --- | --- | --- |\n`;
   shown.forEach(({ b, dist }) => {
-    text += `| **${cleanCell(b.route, 16)}** | ${cleanCell(b.bus, 20) || '—'} | ${Math.round(Number(b.speed_kmh) || 0)} km/h | ${Math.round(Number(b.fix_age_s) || 0)}s ago | ${fmtDist(dist)} | [Track](${hySearchUrl(`bus ${b.route} ${b.bus} Hyderabad`)}) |\n`;
+    const hdg = compassLabel(Number(b.bearing) || 0);
+    const nxt = busNextStopLabel(b) || '—';
+    text += `| **${cleanCell(b.route, 16)}** | ${cleanCell(b.bus, 20) || '—'} | ${Math.round(Number(b.speed_kmh) || 0)} km/h | ${hdg} ${Math.round(Number(b.bearing) || 0)}° | ${fmtDist(dist)} | ${cleanCell(nxt, 60)} |\n`;
   });
-  text += `\nShowing **${shown.length} of ${items.length}** active buses within ~15 km (sleeping/stopped buses hidden). GPS feed: [reclaim.city TGSRTC](https://api.reclaim.city/transit/v1/buses?system=tgsrtc) · [official TGSRTC](${HY_LINKS.tgsrtc}).`;
+  text += `\nShowing **${shown.length} of ${items.length}** active buses within ~15 km (sleeping/stopped buses hidden). Tap **Track nearest bus** and I'll follow it live on your map with its distance and heading. Where the feed doesn't name the next stop, the "Next" column shows the landmark it's heading toward. GPS feed: [reclaim.city TGSRTC](https://api.reclaim.city/transit/v1/buses?system=tgsrtc) · [official TGSRTC](${HY_LINKS.tgsrtc}).`;
   const first = shown[0].b;
   return {
     text, place: null,
     meta: {
       source: 'RTC live (reclaim.city)', dataUsed: ['RTC live'],
       actions: [
-        { type: 'track_bus', label: `Track ${first.route}`, icon: 'bus-simple', route: first.route },
+        { type: 'track_bus', label: `Track nearest ${first.route}`, icon: 'bus-simple', route: first.route, bus: first.bus || '' },
+        { type: 'navigate_bus', label: 'Navigate to nearest bus', icon: 'diamond-turn-right', route: first.route, bus: first.bus || '' },
         { type: 'show_rtc', label: 'All RTC on map', icon: 'map-location-dot' },
       ],
     },
@@ -699,7 +823,77 @@ function detectSheetIntents(lower, q) {
 }
 
 export function genericHyderabadAnswer() {
-  return `I’m **RAGina**, your Hyderabad command centre — I can see the live map, RTC bus GPS and your Sheets data.\n\n| Live source | Use it for | Link |\n| --- | --- | --- |\n| ${faT('train-subway')} L&T Metro Hyderabad | Official metro network map and updates | [ltmetro.com](${HY_LINKS.metroMap}) |\n| ${faT('bus-simple')} TGSRTC | City bus routes, Pushpak airport buses, live RTC GPS | [tgsrtc.telangana.gov.in](${HY_LINKS.tgsrtc}) |\n| ${faT('satellite-dish')} Live riders + Sheets | Hive posts, open rides, rider directory, saved places, your messages | [Pulse Map](https://suryasticsai.github.io/GullyRadar/) |\n| ${faT('traffic-light')} Google Maps traffic | Live Hyderabad traffic layers | [Open traffic](${HY_LINKS.traffic}) |\n| ${faT('plane-departure')} RGIA Airport | Terminals and airport info | [hyderabad.aero](${HY_LINKS.airport}) |\n| ${faT('utensils')} Food | Biryani and street food around you | [Search on Maps](${hySearchUrl('biryani near me Hyderabad')}) |\n\nTry: **“Show live RTC buses near me”** · **“What is live near me?”** · **“Show open rides and seats”** · **“Latest Hive posts”** · **“Navigate to HITEC City”** · **“How to go from Ameerpet to HITEC City?”** · **“Nearest metro to Charminar?”** (Charminar has no operational metro yet — I’ll route you via MG Bus Station).`;
+  return `Hey, I'm **RAGina** — your Hyderabad buddy on this map. I can see live RTC bus GPS, riders, Hive posts and your Sheets data, and I can point things out right on the map.\n\n| Live source | Use it for | Link |\n| --- | --- | --- |\n| ${faT('train-subway')} L&T Metro Hyderabad | Official metro network map and updates | [ltmetro.com](${HY_LINKS.metroMap}) |\n| ${faT('bus-simple')} TGSRTC | City bus routes, Pushpak airport buses, live RTC GPS | [tgsrtc.telangana.gov.in](${HY_LINKS.tgsrtc}) |\n| ${faT('satellite-dish')} Live riders + Sheets | Hive posts, open rides, rider directory, saved places, your messages | [Pulse Map](https://suryasticsai.github.io/GullyRadar/) |\n| ${faT('traffic-light')} Google Maps traffic | Live Hyderabad traffic layers | [Open traffic](${HY_LINKS.traffic}) |\n| ${faT('plane-departure')} RGIA Airport | Terminals and airport info | [hyderabad.aero](${HY_LINKS.airport}) |\n| ${faT('utensils')} Food | Biryani and street food around you | [Search on Maps](${hySearchUrl('biryani near me Hyderabad')}) |\n\nTry: **“Show live RTC buses near me”** · **“What is live near me?”** · **“Show open rides and seats”** · **“Latest Hive posts”** · **“Navigate to HITEC City”** · **“How to go from Ameerpet to HITEC City?”** · **“Nearest metro to Charminar?”** (Charminar has no operational metro yet — I’ll route you via MG Bus Station).`;
+}
+
+/** "Navigate to the nearest bus" — puts the closest live bus on the map with distance + heading. */
+export function nearestBusAnswerFor(buses, question) {
+  const coords = store.getState().coords;
+  const filter = routeFilterFromQuestion(question);
+  const norm = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  let list = (buses || []).slice();
+  if (filter) {
+    const n = norm(filter);
+    list = list.filter((b) => { const r = norm(b.route); return r && (r === n || r.startsWith(n) || r.includes(n)); });
+  }
+  if (!list.length) {
+    return {
+      text: filter
+        ? `Hmm, no live **${cleanCell(filter, 12)}** bus is reporting GPS near you right now — it may be sleeping or out of the 15 km radius. Try again in a bit, or tap **All RTC on map** to see what's running.`
+        : `No live RTC bus is reporting GPS near you right now. The feed can blink for a few minutes — tap **All RTC on map** to retry, or check [TGSRTC](${HY_LINKS.tgsrtc}).`,
+      place: null,
+      meta: { source: 'RTC live (reclaim.city)', dataUsed: ['RTC live'], actions: [{ type: 'show_rtc', label: 'All RTC on map', icon: 'map-location-dot' }] },
+    };
+  }
+  const items = list.map((b) => ({ b, dist: haversineM(coords.lat, coords.lng, Number(b.lat), Number(b.lon)) })).sort((x, y) => x.dist - y.dist);
+  const { b, dist } = items[0];
+  const bearing = Number(b.bearing) || 0;
+  const nextLabel = busNextStopLabel(b);
+  const fedStop = b.next_stop || b.nextStop || '';
+  const nextLine = fedStop
+    ? `Next stop: **${cleanCell(nextLabel, 80)}**.`
+    : nextLabel
+      ? `The live feed doesn't name stops, but it's ${nextLabel} — handy direction cue.`
+      : `The live feed doesn't publish the next stop for this bus.`;
+  const text = `Found one close by! **RTC ${cleanCell(b.route, 16)}**${b.bus ? ` (${cleanCell(b.bus, 24)})` : ''} is **${fmtDist(dist)} from you**, heading **${compassLabel(bearing)} (${Math.round(bearing)}°)** at ${Math.round(Number(b.speed_kmh) || 0)} km/h (GPS updated ${Math.round(Number(b.fix_age_s) || 0)}s ago). ${nextLine}\n\nI've put it on your map — tap **Navigate to this bus** to draw the route to it, or **Track live** to keep following it.`;
+  return {
+    text, place: null,
+    meta: {
+      source: 'RTC live (reclaim.city)', dataUsed: ['RTC live'],
+      actions: [
+        { type: 'track_bus', label: `Track ${b.route} live`, icon: 'bus-simple', route: b.route, bus: b.bus || '' },
+        { type: 'navigate_bus', label: 'Navigate to this bus', icon: 'diamond-turn-right', route: b.route, bus: b.bus || '' },
+        { type: 'show_rtc', label: 'All RTC on map', icon: 'map-location-dot' },
+      ],
+    },
+    nearestBus: b,
+  };
+}
+
+export function azPlacesAnswer(question) {
+  const m = String(question || '').match(/(?:starting with|beginning with|letter)\s*"?([a-z])\b/i) || String(question || '').match(/\b([a-z])\s*places?\b/i);
+  const letter = m ? m[1].toUpperCase() : '';
+  if (letter) {
+    const rows = azPlaces(letter);
+    if (!rows.length) return { text: `No places in my A–Z list start with **${letter}** yet. Try another letter, or ask me to navigate somewhere specific.`, place: null, meta: { source: 'Hyderabad A–Z index', dataUsed: [], actions: [] } };
+    const body = rows.map((p) => `| **${p.name}** | ${cleanCell(p.note || '', 90)} |`).join('\n');
+    return {
+      text: `**Hyderabad places starting with ${letter}**\n\n| Place | What's there |\n| --- | --- |\n${body}\n\nAsk **"Navigate to ${rows[0].name}"** and I'll drop it right on your map.`,
+      place: rows[0] ? { name: rows[0].name, lat: rows[0].lat, lng: rows[0].lng } : null,
+      meta: { source: 'Hyderabad A–Z index', dataUsed: [], actions: rows[0] ? placeActions({ name: rows[0].name, lat: rows[0].lat, lng: rows[0].lng }) : [] },
+    };
+  }
+  const groups = [];
+  for (let c = 65; c <= 90; c++) {
+    const L = String.fromCharCode(c);
+    const names = azPlaces(L).map((p) => p.name);
+    if (names.length) groups.push(`**${L}:** ${names.join(', ')}`);
+  }
+  return {
+    text: `Here's my Hyderabad A–Z, the way you'd flip a city guide:\n\n${groups.join('\n\n')}\n\nPick any name and say **"Navigate to …"** or **"Nearest metro to …"** — I'll point at it on the map. (Heads-up: Charminar/Old City has no operational metro yet, so I route those via MG Bus Station.)`,
+    place: null,
+    meta: { source: 'Hyderabad A–Z index', dataUsed: [], actions: [] },
+  };
 }
 
 export async function buildLocalRaginaAnswer(q) {
@@ -707,6 +901,22 @@ export async function buildLocalRaginaAnswer(q) {
   if (!lower) return null;
   const places = matchHyPlaces(q);
   const place = places.length ? places[places.length - 1] : null;
+
+  const wantsNearestBus = /\b(navigate|track|take me|show|find|locate|guide me|route me)\b[^?]*\b(nearest|closest)\b[^?]*\b(bus|rtc|tgsrtc)\b/i.test(lower)
+    || /\bnearest bus\b/i.test(lower) || /\bclosest bus\b/i.test(lower);
+  if (wantsNearestBus) {
+    const buses = await fetchRtcBusList(true).catch(() => []);
+    updateRaginaProactive();
+    store.commit();
+    const ans = nearestBusAnswerFor(buses || [], q);
+    if (ans.nearestBus) {
+      await trackBusRoute(ans.nearestBus.route, ans.nearestBus.bus || '');
+    }
+    return ans;
+  }
+  if (/\b(a\s*(?:to|-)\s*z|a-z list|places? (?:starting|beginning) with|list (?:of )?places|hyderabad places)\b/i.test(lower)) {
+    return azPlacesAnswer(q);
+  }
 
   const navQuery = extractNavigationQuery(q);
   if (navQuery) {
@@ -807,7 +1017,9 @@ Rules:
 - Include clickable markdown links [Label](https://...) to official/live sources (L&T Metro https://www.ltmetro.com/metro-network/ , TGSRTC https://www.tgsrtc.telangana.gov.in/ , Google Maps https://www.google.com/maps/).
 - METRO FACTS: Red Line Miyapur <-> LB Nagar; Blue Line Nagole <-> Raidurg; Green Line operational section JBS Parade Ground <-> MG Bus Station. The Green Line Old City extension (Salarjung Museum, Charminar, Shalibanda, Falaknuma) is NOT operational yet. NEVER recommend a Charminar metro station; for Charminar/Old City use MG Bus Station (Red & Green lines) then TGSRTC bus or auto. Interchanges: Ameerpet (Red-Blue), JBS Parade Ground (Blue-Green), MG Bus Station (Red-Green).
 - Prefer Font Awesome icon tokens such as [[fa:train-subway]], [[fa:bus-simple]], [[fa:diamond-turn-right]] instead of emoji.
-- If live RTC bus, rider, Sheet or navigation context is provided, trust it and use it. Keep answers under 200 words. Do not mention being an AI language model.`;
+- If live RTC bus, rider, Sheet or navigation context is provided, trust it and use it. Keep answers under 200 words. Do not mention being an AI language model.
+- TONE: talk like a real, friendly Hyderabadi friend chatting on the map — warm, casual and human ('Here's the thing...', 'Quick heads-up...'), short natural sentences, zero robotic boilerplate like 'As an AI assistant' or 'command centre'. Only use tables when they genuinely help compare options.
+- PLACES: prefer pointing at places INSIDE the GullyRadar map (the app draws routes/pins there). Metro routes: list the full stop-by-stop chain A → B → C … when you explain a trip. Never present a not-yet-open station as available.`;
 
 async function askBackendRagina(q) {
   if (!appsScriptUrl()) return null;

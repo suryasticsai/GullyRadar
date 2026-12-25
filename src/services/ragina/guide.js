@@ -79,6 +79,67 @@ export const HY_PLACES = [
   { name: 'Paradise', aliases: ['paradise'], lat: 17.4423, lng: 78.4868 },
 ];
 
+/** A–Z Hyderabad place index understood by RAGina and used for map actions. */
+export const HY_PLACES_AZ = [
+  { letter: 'A', name: 'Ameerpet', aliases: ['ameerpet'], lat: 17.4374, lng: 78.4487, note: 'Metro interchange & coaching hub' },
+  { letter: 'A', name: 'Abids', aliases: ['abids'], lat: 17.3894, lng: 78.4792, note: 'Shopping & book-shop street' },
+  { letter: 'A', name: 'Attapur', aliases: ['attapur'], lat: 17.3630, lng: 78.4350, note: 'South-west residential corridor' },
+  { letter: 'B', name: 'Banjara Hills', aliases: ['banjara hills'], lat: 17.4126, lng: 78.4392, note: 'Hills, cafes & malls' },
+  { letter: 'B', name: 'Begumpet', aliases: ['begumpet'], lat: 17.4439, lng: 78.4687, note: 'Old airport belt & offices' },
+  { letter: 'B', name: 'Birla Mandir', aliases: ['birla mandir', 'birla temple'], lat: 17.4062, lng: 78.4691, note: 'Hilltop white marble temple' },
+  { letter: 'C', name: 'Charminar', aliases: ['charminar'], lat: 17.3616, lng: 78.4747, note: 'Old City landmark — no operational metro station yet' },
+  { letter: 'C', name: 'Chowmahalla Palace', aliases: ['chowmahalla', 'chowmahalla palace'], lat: 17.3580, lng: 78.4690, note: 'Nizam palace museum near Charminar' },
+  { letter: 'C', name: 'Chilkur Balaji Temple', aliases: ['chilkur', 'chilkur balaji'], lat: 17.3245, lng: 78.2880, note: 'Visa Balaji temple on the city outskirts' },
+  { letter: 'D', name: 'Dilsukhnagar', aliases: ['dilsukhnagar'], lat: 17.3688, lng: 78.5247, note: 'Red Line metro & shopping' },
+  { letter: 'D', name: 'Durgam Cheruvu', aliases: ['durgam cheruvu'], lat: 17.4260, lng: 78.3870, note: 'Lake & cable bridge in the tech belt' },
+  { letter: 'E', name: 'ECIL', aliases: ['ecil'], lat: 17.4695, lng: 78.5710, note: 'Electronics & bus junction in the north-east' },
+  { letter: 'E', name: 'Exhibition Grounds', aliases: ['exhibition grounds', 'nampally exhibition'], lat: 17.3890, lng: 78.4700, note: 'Nampally fair & event grounds' },
+  { letter: 'F', name: 'Falaknuma Palace', aliases: ['falaknuma', 'falaknuma palace'], lat: 17.3325, lng: 78.4645, note: 'Hilltop Nizam palace in the Old City' },
+  { letter: 'F', name: 'Film Nagar', aliases: ['film nagar'], lat: 17.4158, lng: 78.4110, note: 'Film studios & Jubilee Hills belt' },
+  { letter: 'G', name: 'Golconda Fort', aliases: ['golconda', 'golconda fort'], lat: 17.3833, lng: 78.4011, note: 'Historic Qutb Shahi fort' },
+  { letter: 'G', name: 'Gachibowli', aliases: ['gachibowli'], lat: 17.4401, lng: 78.3489, note: 'IT corridor, stadium & universities' },
+  { letter: 'H', name: 'HITEC City', aliases: ['hitec city', 'hitech city', 'hi-tech city', 'hitec', 'hitech'], lat: 17.4435, lng: 78.3772, note: 'Tech corridor on the Blue Line' },
+  { letter: 'H', name: 'Hussain Sagar', aliases: ['hussain sagar', 'tank bund'], lat: 17.4239, lng: 78.4738, note: 'Lake, Tank Bund & Buddha statue' },
+  { letter: 'I', name: 'Inorbit Mall', aliases: ['inorbit', 'inorbit mall'], lat: 17.4351, lng: 78.3824, note: 'Mall in Madhapur / HITEC City' },
+  { letter: 'I', name: 'Imliban Bus Station', aliases: ['imliban', 'mg bus station', 'mgbs'], lat: 17.3797, lng: 78.4776, note: 'MGBS interstate bus terminal & metro' },
+  { letter: 'J', name: 'Jubilee Hills', aliases: ['jubilee hills'], lat: 17.4325, lng: 78.4073, note: 'Cafes, film studios & Blue Line metro' },
+  { letter: 'J', name: 'JBS Parade Ground', aliases: ['jbs', 'jbs parade ground'], lat: 17.4470, lng: 78.4990, note: 'Blue ↔ Green Line metro interchange' },
+  { letter: 'K', name: 'Kukatpally', aliases: ['kukatpally', 'kphb'], lat: 17.4849, lng: 78.4138, note: 'Red Line metro & housing colonies' },
+  { letter: 'K', name: 'Koti', aliases: ['koti'], lat: 17.3850, lng: 78.4817, note: 'Old-city shopping & bus hub' },
+  { letter: 'K', name: 'KBR National Park', aliases: ['kbr park', 'kbr national park'], lat: 17.4190, lng: 78.4220, note: 'Green lung of Banjara Hills' },
+  { letter: 'L', name: 'LB Nagar', aliases: ['lb nagar'], lat: 17.3457, lng: 78.5522, note: 'Red Line eastern terminus' },
+  { letter: 'L', name: 'Laad Bazaar', aliases: ['laad bazaar', 'laad'], lat: 17.3610, lng: 78.4730, note: 'Bangles & bazaar beside Charminar' },
+  { letter: 'M', name: 'Madhapur', aliases: ['madhapur'], lat: 17.4483, lng: 78.3915, note: 'Tech hub on the Blue Line' },
+  { letter: 'M', name: 'Miyapur', aliases: ['miyapur'], lat: 17.4964, lng: 78.3573, note: 'Red Line western terminus' },
+  { letter: 'M', name: 'MG Bus Station', aliases: ['mg bus station', 'mgbs'], lat: 17.3797, lng: 78.4776, note: 'Red ↔ Green Line metro & Imliban buses' },
+  { letter: 'N', name: 'Nampally', aliases: ['nampally'], lat: 17.3849, lng: 78.4686, note: 'Railway station & Red Line metro' },
+  { letter: 'N', name: 'Nagole', aliases: ['nagole'], lat: 17.4009, lng: 78.5583, note: 'Blue Line eastern terminus' },
+  { letter: 'N', name: 'Nehru Zoological Park', aliases: ['nehru zoological park', 'zoo park', 'hyderabad zoo'], lat: 17.3510, lng: 78.4510, note: 'Zoo in Bahadurpura near the Old City' },
+  { letter: 'O', name: 'Osmania University', aliases: ['osmania university', 'osmania'], lat: 17.4137, lng: 78.5290, note: 'Campus & arts college belt' },
+  { letter: 'O', name: 'Old City', aliases: ['old city'], lat: 17.3600, lng: 78.4700, note: 'Heritage quarter — no operational metro station yet' },
+  { letter: 'P', name: 'Paradise', aliases: ['paradise'], lat: 17.4423, lng: 78.4868, note: 'Secunderabad food & metro circle' },
+  { letter: 'P', name: 'Punjagutta', aliases: ['punjagutta'], lat: 17.4260, lng: 78.4540, note: 'Red Line metro & shopping' },
+  { letter: 'P', name: 'Public Gardens', aliases: ['public gardens'], lat: 17.4010, lng: 78.4690, note: 'Nampally gardens & Assembly belt' },
+  { letter: 'Q', name: 'Qutb Shahi Tombs', aliases: ['qutb shahi tombs'], lat: 17.3960, lng: 78.4040, note: 'Historic tombs beside Golconda' },
+  { letter: 'R', name: 'Raidurg', aliases: ['raidurg'], lat: 17.4435, lng: 78.3772, note: 'Blue Line western terminus' },
+  { letter: 'R', name: 'Ramoji Film City', aliases: ['ramoji film city', 'ramoji'], lat: 17.2540, lng: 78.6810, note: 'Film studio theme park on the city outskirts' },
+  { letter: 'S', name: 'Secunderabad', aliases: ['secunderabad'], lat: 17.4399, lng: 78.4983, note: 'Twin-city rail & bus hub' },
+  { letter: 'S', name: 'Salar Jung Museum', aliases: ['salar jung museum', 'salarjung'], lat: 17.3710, lng: 78.4800, note: 'Art museum on the south bank of Musi' },
+  { letter: 'S', name: 'Sanjeevaiah Park', aliases: ['sanjeevaiah park'], lat: 17.4310, lng: 78.4690, note: 'Riverside park beside Hussain Sagar' },
+  { letter: 'T', name: 'Tolichowki', aliases: ['tolichowki'], lat: 17.4000, lng: 78.4100, note: 'West Hyderabad food & residential belt' },
+  { letter: 'T', name: 'Taramati Baradari', aliases: ['taramati baradari', 'taramati'], lat: 17.3350, lng: 78.4130, note: 'Heritage monument near Golconda' },
+  { letter: 'T', name: 'Tarnaka', aliases: ['tarnaka'], lat: 17.4270, lng: 78.5370, note: 'Blue Line metro & OU belt' },
+  { letter: 'U', name: 'Uppal', aliases: ['uppal'], lat: 17.4009, lng: 78.5583, note: 'Blue Line metro & east Hyderabad' },
+  { letter: 'U', name: 'Umdanagar', aliases: ['umdanagar', 'umda nagar'], lat: 17.2420, lng: 78.4420, note: 'South Hyderabad rail & bus belt' },
+  { letter: 'V', name: 'Vanasthalipuram', aliases: ['vanasthalipuram'], lat: 17.3350, lng: 78.5560, note: 'East-south residential colony' },
+  { letter: 'V', name: 'Vidya Nagar', aliases: ['vidya nagar', 'vidyanagar'], lat: 17.4110, lng: 78.5030, note: 'Osmania University arts belt' },
+  { letter: 'W', name: 'Warasiguda', aliases: ['warasiguda'], lat: 17.4380, lng: 78.5050, note: 'Secunderabad residential & rail belt' },
+  { letter: 'X', name: 'X Roads Secunderabad', aliases: ['x roads', 'x road secunderabad'], lat: 17.4430, lng: 78.4980, note: 'Secunderabad crossroads shopping junction' },
+  { letter: 'Y', name: 'Yusufguda', aliases: ['yusufguda'], lat: 17.4374, lng: 78.4310, note: 'Blue Line metro & film belt' },
+  { letter: 'Y', name: 'Yakutpura', aliases: ['yakutpura'], lat: 17.3630, lng: 78.4750, note: 'Old City neighbourhood near Charminar' },
+  { letter: 'Z', name: 'Zoo Park', aliases: ['zoo park', 'nehru zoological park'], lat: 17.3510, lng: 78.4510, note: 'Nehru Zoological Park, Bahadurpura' },
+];
+
 export const HY_FOOD_AREAS = [
   { keys: ['charminar', 'old city', 'shalibanda', 'laad'], name: 'Charminar & Old City', known: 'Hyderabadi dum biryani, Irani chai, Osmania biscuits, seasonal haleem', query: 'biryani Charminar Hyderabad' },
   { keys: ['secunderabad', 'paradise', 'mg road'], name: 'Secunderabad', known: 'Paradise biryani (since 1953), bakeries and cafes around MG Road', query: 'biryani Secunderabad Hyderabad' },
@@ -94,16 +155,35 @@ export function stationIndex(line, station) {
 
 export function matchHyPlaces(q) {
   const lower = String(q || '').toLowerCase();
+  const pool = [...HY_PLACES];
+  const seen = new Set(pool.map((p) => p.name.toLowerCase()));
+  HY_PLACES_AZ.forEach((p) => {
+    if (!seen.has(p.name.toLowerCase())) { pool.push(p); seen.add(p.name.toLowerCase()); }
+  });
   const found = [];
-  HY_PLACES.forEach((place) => {
+  pool.forEach((place) => {
     let bestIdx = -1;
-    place.aliases.forEach((alias) => {
-      const idx = lower.indexOf(alias);
-      if (idx >= 0 && (bestIdx < 0 || alias.length > 0)) bestIdx = bestIdx < 0 ? idx : Math.min(bestIdx, idx);
+    const aliases = Array.isArray(place.aliases) && place.aliases.length ? place.aliases : [String(place.name || '').toLowerCase()];
+    aliases.forEach((alias) => {
+      const idx = lower.indexOf(String(alias).toLowerCase());
+      if (idx >= 0) bestIdx = bestIdx < 0 ? idx : Math.min(bestIdx, idx);
     });
     if (bestIdx >= 0) found.push({ place, idx: bestIdx });
   });
   return found.sort((a, b) => a.idx - b.idx).map((x) => x.place);
+}
+
+/** Returns A–Z place rows, optionally filtered to one starting letter. */
+export function azPlaces(letter = '') {
+  const l = String(letter || '').trim().toUpperCase();
+  const seen = new Set();
+  return HY_PLACES_AZ.filter((p) => {
+    if (l && p.letter !== l) return false;
+    const key = `${p.letter}:${p.name.toLowerCase()}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 export function areaMetroForText(text) {
@@ -126,6 +206,14 @@ export function hySearchUrl(query) {
   return `${HY_LINKS.mapsSearch}&query=${encodeURIComponent(query)}`;
 }
 
+function orderedSegment(line, fromStation, toStation) {
+  const i = stationIndex(line, fromStation);
+  const j = stationIndex(line, toStation);
+  if (i < 0 || j < 0) return [];
+  const slice = line.stations.slice(Math.min(i, j), Math.max(i, j) + 1);
+  return i <= j ? slice : slice.reverse();
+}
+
 export function buildMetroRoute(fromStation, toStation) {
   const fromLines = HY_METRO_LINES.filter((l) => stationIndex(l, fromStation) >= 0);
   const toLines = HY_METRO_LINES.filter((l) => stationIndex(l, toStation) >= 0);
@@ -133,26 +221,37 @@ export function buildMetroRoute(fromStation, toStation) {
   fromLines.forEach((l1) => {
     toLines.forEach((l2) => {
       if (l1.name === l2.name) {
-        const i = stationIndex(l1, fromStation);
-        const j = stationIndex(l1, toStation);
-        const stops = Math.abs(j - i);
-        if (!best || stops < best.stops) {
-          best = { lineNames: l1.name, lines: [l1.name], stops, interchanges: 0, path: l1.stations.slice(Math.min(i, j), Math.max(i, j) + 1) };
+        const path = orderedSegment(l1, fromStation, toStation);
+        const stops = Math.max(0, path.length - 1);
+        if (!best || stops < best.stops || (stops === best.stops && best.interchanges > 0)) {
+          best = { lineNames: l1.name, lines: [l1.name], stops, interchanges: 0, path };
         }
         return;
       }
       l1.stations.forEach((shared) => {
         const s2 = stationIndex(l2, shared);
         if (s2 < 0) return;
-        const stops = Math.abs(stationIndex(l1, fromStation) - stationIndex(l1, shared))
-          + Math.abs(s2 - stationIndex(l2, toStation));
+        const seg1 = orderedSegment(l1, fromStation, shared);
+        const seg2 = orderedSegment(l2, shared, toStation);
+        const path = [...seg1, ...seg2.slice(1)];
+        const stops = Math.max(0, path.length - 1);
         if (!best || stops < best.stops) {
-          best = { lineNames: `${l1.name} → ${shared} → ${l2.name}`, lines: [l1.name, l2.name], stops, interchanges: 1, interchangeStation: shared };
+          best = { lineNames: `${l1.name} → ${shared} → ${l2.name}`, lines: [l1.name, l2.name], stops, interchanges: 1, interchangeStation: shared, path };
         }
       });
     });
   });
   return best;
+}
+
+/** Looks up a known Hyderabad place (A–Z index first) by station/place name. */
+export function placeByName(name) {
+  const n = String(name || '').trim().toLowerCase();
+  if (!n) return null;
+  const pool = [...HY_PLACES_AZ, ...HY_PLACES];
+  return pool.find((p) => String(p.name || '').toLowerCase() === n)
+    || pool.find((p) => (p.aliases || []).some((a) => String(a).toLowerCase() === n))
+    || null;
 }
 
 export async function fetchOsrmDrive(origin, dest) {

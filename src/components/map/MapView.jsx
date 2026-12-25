@@ -7,9 +7,43 @@ import { toggleMeter, adjustMeterRate, startStopMeter, payCurrentMeterUpi, meter
 import {
   initMap, destroyMap, getMap, clearNearbyPois, loadNearbyPois, cycleMapTheme, enableTapPinMode,
   refreshMapAll, recenterMap, mapZoomIn, mapZoomOut, rotateMapBy, resetMapRotation, flyTo,
-  stopTracking, setMapFilter, toggleSnaps,
+  stopTracking, setMapFilter, toggleSnaps, focusLiveTrack, stopLiveTrack,
 } from './mapController.js';
-import { isValidLatLng } from '../../utils/format.js';
+import { openSnapComposer } from '../../services/social.js';
+import { compassLabel, fmtDist, haversineM, isValidLatLng } from '../../utils/format.js';
+
+function LiveBusHud({ st }) {
+  const lt = st.liveTrack;
+  if (!lt) return null;
+  const buses = Array.isArray(st.rtcBuses) ? st.rtcBuses : [];
+  const bus = buses.find((b) => (lt.bus && b.bus === lt.bus) || (lt.route && String(b.route) === String(lt.route)))
+    || { route: lt.route, bus: lt.bus, lat: lt.lat, lon: lt.lon, bearing: lt.bearing, speed_kmh: lt.speed_kmh, fix_age_s: lt.fix_age_s, status: lt.status };
+  const dist = haversineM(st.coords.lat, st.coords.lng, Number(bus.lat), Number(bus.lon));
+  const bearing = Number(bus.bearing) || 0;
+  const heading = `${compassLabel(bearing)} ${Math.round(bearing)}°`;
+  const nextStop = bus.next_stop || bus.nextStop || bus.next_stop_name || bus.nextStopName || '';
+  const statusTxt = String(bus.status || '').replace(/_/g, ' ').toLowerCase() || 'live GPS';
+  return (
+    <div id="live-bus-hud" className="track-hud live-bus-hud">
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>
+          <i className="fa-solid fa-bus-simple"></i> Following RTC {bus.route || lt.route || 'bus'}
+          {bus.bus ? <span style={{ fontWeight: 500, color: 'var(--muted)' }}> · {bus.bus}</span> : null}
+        </div>
+        <div id="live-bus-meta" style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+          {fmtDist(dist)} away · heading {heading} · {Math.round(Number(bus.speed_kmh) || 0)} km/h · GPS {Math.round(Number(bus.fix_age_s) || 0)}s · {statusTxt}
+        </div>
+        <div id="live-bus-next-stop" style={{ fontSize: '0.72rem', color: 'var(--muted)', marginTop: 2 }}>
+          <i className="bi bi-signpost-2"></i> Next stop: {nextStop || lt.next_stop_label || 'not provided by the live feed'}
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+        <button className="btn-outline" onClick={() => focusLiveTrack(true)} title="Centre map on this bus"><i className="bi bi-crosshair"></i></button>
+        <button className="btn-outline" onClick={stopLiveTrack} title="Stop following bus"><i className="bi bi-x-lg"></i></button>
+      </div>
+    </div>
+  );
+}
 
 export default function MapView({ active }) {
   const st = useStore();
@@ -137,7 +171,7 @@ export default function MapView({ active }) {
 
       {/* Right Map Controls */}
       <div className="map-controls-right">
-        <button className="map-ctrl-btn" onClick={() => openModal('snap')} title="Drop Public Photo Snap on Map" style={{ background: 'linear-gradient(135deg,#ec4899,#f59e0b)', color: '#fff', border: 'none' }}>
+        <button className={`map-ctrl-btn${st.snapArm ? ' active' : ''}`} onClick={() => openSnapComposer()} title="Tap map to place your snap / Hive post" style={{ background: 'linear-gradient(135deg,#ec4899,#f59e0b)', color: '#fff', border: 'none' }}>
           <i className="bi bi-camera-fill"></i>
         </button>
         <button className={`map-ctrl-btn${st.showRtcBuses ? ' active' : ''}`} id="btn-rtc-buses" onClick={() => toggleRtcBuses()} title="Toggle Active RTC Buses (no sleeping buses)">
@@ -176,6 +210,7 @@ export default function MapView({ active }) {
         )}
 
         <div className="map-hud-stack">
+          <LiveBusHud st={st} />
           {meter.open && (
             <div id="meter-hud" className="track-hud">
               <div>
@@ -213,10 +248,10 @@ export default function MapView({ active }) {
           <div className="map-fab-bar" role="group" aria-label="Map controls">
             <button className={`map-fab map-fab-north${northVisible ? '' : ' hidden'}`} id="btn-north" onClick={resetMapRotation} title="Reset map to north">N</button>
             <button className="map-fab" id="btn-zoom-out" onClick={mapZoomOut} disabled={st.mapUi?.zoomOut === false} title="Zoom out" aria-label="Zoom out">
-              <i className="bi bi-dash-lg"></i>
+              <span className="zoom-glyph" aria-hidden="true">−</span>
             </button>
             <button className="map-fab" id="btn-zoom-in" onClick={mapZoomIn} disabled={st.mapUi?.zoomIn === false} title="Zoom in" aria-label="Zoom in">
-              <i className="bi bi-plus-lg"></i>
+              <span className="zoom-glyph" aria-hidden="true">+</span>
             </button>
             <button className={`map-fab${northVisible ? ' active' : ''}`} id="btn-rotate" onClick={() => rotateMapBy(90)} title={`Rotate map 90° · heading ${Math.round(bearing)}°`} aria-label="Rotate map">
               <i className="bi bi-compass" id="compass-needle" style={{ display: 'inline-block', transform: `rotate(${bearing}deg)`, transition: 'transform 0.25s ease' }}></i>

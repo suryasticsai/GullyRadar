@@ -13,6 +13,7 @@ import RaginaView from './components/ai/RaginaView.jsx';
 import NearView from './components/near/NearView.jsx';
 import ChatView from './components/chat/ChatView.jsx';
 import SettingsView from './components/settings/SettingsView.jsx';
+import SpaceScene from './components/ui/SpaceScene.jsx';
 
 export default function App() {
   const st = useStore();
@@ -22,6 +23,7 @@ export default function App() {
 
   return (
     <>
+      {st.theme === 'space' && <SpaceScene />}
       <Splash />
       <div className="app-shell">
         <Header />
