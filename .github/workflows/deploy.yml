@@ -3,6 +3,7 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -13,20 +14,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Prepare static site + PWA assets
-        run: |
-          mkdir -p _site/icons _site/data
-          cp index.html _site/index.html
-          cp gullyradar-logo.png _site/gullyradar-logo.png
-          cp manifest.webmanifest _site/manifest.webmanifest
-          cp sw.js _site/sw.js
-          cp icons/* _site/icons/
-          cp data/db.yml _site/data/db.yml
-          touch _site/.nojekyll
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
 
-      - uses: peaceiris/actions-gh-pages@v3
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Vite site
+        run: npm run build
+
+      - name: Publish dist to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./_site
+          publish_dir: ./dist
           force_orphan: true
           enable_jekyll: false

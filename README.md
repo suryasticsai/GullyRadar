@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="gullyradar-logo.png" alt="GullyRadar logo" width="150" />
+  <img src="public/gullyradar-logo.png" alt="GullyRadar logo" width="150" />
 </p>
 
 <h1 align="center">GullyRadar</h1>
@@ -15,7 +15,7 @@ A keyless, installable community map for Hyderabad: live riders, TGSRTC buses, m
   <img src="https://img.shields.io/badge/API%20keys-0-16a34a?style=for-the-badge&logo=key&logoColor=white" alt="No API keys" />
   <img src="https://img.shields.io/badge/PWA-installable-7c3aed?style=for-the-badge&logo=pwa&logoColor=white" alt="Installable PWA" />
   <img src="https://img.shields.io/badge/Hyderabad-India-ef4444?style=for-the-badge&logo=googlemaps&logoColor=white" alt="Hyderabad" />
-  <img src="https://img.shields.io/badge/HTML%20%26%20JS-single%20file-f59e0b?style=for-the-badge" alt="Made with HTML and JS" />
+  <img src="https://img.shields.io/badge/React%2019%20%2B%20Vite%205-61dafb?style=for-the-badge&logo=react&logoColor=111" alt="React + Vite" />
 </p>
 
 <p align="center">
@@ -132,7 +132,7 @@ No phone numbers, no API keys, no server required for live P2P chat.
 
 ## 🤖 RAGina: accurate Hyderabad answers in generative UI
 
-RAGina is grounded in a curated Hyderabad dataset bundled in `index.html` (and mirrored in `Code.gs` as `HYDERABAD_GUIDE`):
+RAGina is grounded in a curated Hyderabad dataset bundled in `src/services/ragina/guide.js` (and mirrored in `Code.gs` as `HYDERABAD_GUIDE`):
 
 - **Metro** – Red Line (Miyapur ↔ LB Nagar, 27 stations), Blue Line (Nagole ↔ Raidurg, 23 stations), Green Line (JBS Parade Ground ↔ Falaknuma, 15 stations) and the three interchanges.
 - **Areas** – HITEC City, Madhapur, Gachibowli, Charminar, Secunderabad, Ameerpet, LB Nagar, Kukatpally, Banjara/Jubilee Hills, Tolichowki, Uppal, Alwal and more mapped to their nearest metro station.
@@ -191,7 +191,7 @@ Sheets and headers are created automatically on the first request (`LiveLocation
 
 ```mermaid
 flowchart LR
-  A[Rider browser<br/>index.html + PWA] -->|Leaflet / OSM| B[OpenStreetMap tiles]
+  A[Rider browser<br/>React + Vite SPA + PWA] -->|Leaflet / OSM| B[OpenStreetMap tiles]
   A <-->|WebRTC / PeerJS<br/>gr-veh-VEHICLE| C[Other riders]
   A -->|square photo, no API key| D[Apps Script<br/>Code.gs]
   D --> E[Google Drive<br/>photo files]
@@ -202,8 +202,9 @@ flowchart LR
   A --> J[RAGina remote guide<br/>fallback + local engine]
 ```
 
-- **Frontend:** self-contained `index.html` (vanilla JS + Leaflet + PeerJS), deployed to GitHub Pages with PWA assets.
-- **PWA:** `manifest.webmanifest`, `sw.js`, `icons/` (192/512/maskable/apple), splash + install prompt handling.
+- **Frontend:** React 19 + Vite 5 single-page app (`src/`), with Leaflet + leaflet-rotate loaded from CDN and PeerJS/js-yaml from npm. State lives in a small `useSyncExternalStore`-based store; the map is an imperative Leaflet controller subscribed to that store.
+- **Build & deploy:** `vite build` emits `dist/`; GitHub Actions runs `npm ci && npm run build` and publishes `dist/` to GitHub Pages under `/GullyRadar/`.
+- **PWA:** `public/manifest.webmanifest`, `public/sw.js`, `public/icons/` (192/512/maskable/apple), splash + install prompt handling.
 - **P2P layer:** PeerJS WebRTC for `LOCATION` footprints, vehicle-ID chat, files, voice calls and Hive/Lane sync.
 - **Local persistence:** `localStorage` for profile, posts, lanes, snaps, messages and settings.
 - **Keyless open services:** OpenStreetMap, Nominatim, Overpass, OSRM public routing, Google Maps deep links, L&T Metro / TGSRTC / RGIA official links.
@@ -211,8 +212,8 @@ flowchart LR
 
 ## 🛠️ Tech stack
 
-![HTML](https://img.shields.io/badge/HTML5-e34f26?style=flat-square&logo=html5&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript-f7df1e?style=flat-square&logo=javascript&logoColor=111)
+![React](https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react&logoColor=111)
+![Vite](https://img.shields.io/badge/Vite-5-646cff?style=flat-square&logo=vite&logoColor=white)
 ![Leaflet](https://img.shields.io/badge/Leaflet-199900?style=flat-square&logo=leaflet&logoColor=white)
 ![WebRTC](https://img.shields.io/badge/WebRTC-333333?style=flat-square&logo=webrtc&logoColor=white)
 ![PWA](https://img.shields.io/badge/PWA-5a0fc8?style=flat-square&logo=pwa&logoColor=white)
@@ -222,25 +223,35 @@ flowchart LR
 ## 📁 Project layout
 
 ```
-index.html                  # the whole app (UI, map, chat, RAGina engine)
-gullyradar-logo.png         # brand logo
-manifest.webmanifest        # PWA manifest (shortcuts, theme, icons)
-sw.js                       # service worker (offline shell + runtime cache)
-icons/                      # generated PWA icons (192, 512, maskable, apple)
+index.html                  # Vite entry (CDN links for Leaflet, fonts, icons)
+src/
+  main.jsx / App.jsx        # React bootstrap + app shell
+  boot.js                   # boot order: theme, PWA, peer, GPS, RTC, sync, RAGina
+  app/                      # store, navigation, toasts/modals/notifications
+  components/               # header, nav, map, lanes, hive, AI, near, chat, settings, modals
+  services/                 # API, PeerJS, RTC buses, social, account, PWA, RAGina engine
+  utils/                    # storage, models, vehicle, images, formatting
+  styles/                   # split legacy theme/layout/map/views/modals CSS
+public/
+  manifest.webmanifest      # PWA manifest (shortcuts, theme, icons)
+  sw.js                     # service worker (offline shell + runtime cache)
+  icons/                    # generated PWA icons (192, 512, maskable, apple)
+  gullyradar-logo.png       # brand logo
+  data/db.yml               # GitHub-native public feed
 apps-script/Code.gs         # optional keyless backend: Sheets + Drive relay
-data/db.yml                 # GitHub-native public feed
-.github/workflows/          # Pages deploy (with PWA) + YAML backend
+.github/workflows/          # Pages deploy (Vite build) + YAML backend
 ```
 
 ## 🚀 Local development
 
 ```bash
-# any static server works; HTTPS or localhost is required for PWA + geolocation
-python3 -m http.server 8080
-# then open http://localhost:8080/
+npm install
+npm run dev        # http://localhost:5173/GullyRadar/
+npm run build      # production bundle in dist/
+npm run preview    # serve the production build locally
 ```
 
-Deploying is just a push to `main`: `.github/workflows/deploy.yml` copies `index.html`, the logo, the manifest, the service worker, `icons/` and `data/db.yml` to GitHub Pages. Bump `VERSION` in `sw.js` if you change cached shell assets.
+`npm run dev` / `npm run preview` use HTTPS or localhost, which is required for PWA service workers and geolocation. Deploying is a push to `main`: `.github/workflows/deploy.yml` installs dependencies, runs `npm run build`, and publishes `dist/` to GitHub Pages. Vite fingerprints JS/CSS so the service worker caches hashed assets at runtime; bump `VERSION` in `public/sw.js` whenever you change shell files or icons.
 
 ---
 

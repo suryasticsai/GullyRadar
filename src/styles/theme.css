@@ -1,0 +1,55 @@
+
+    /* =========================================================================
+       GULLYRADAR DESIGN SYSTEM (Symplyve Pro UI + Steeradar Map/Radar Core)
+       ========================================================================= */
+    :root, [data-theme="light"] {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --primary-light: #eff6ff;
+      --accent: #06b6d4;
+      --emerald: #00b88a;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --success: #16a34a;
+      --shadow: 0 4px 24px -4px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 12px 32px -8px rgba(15, 23, 42, 0.14);
+      --glass: rgba(255, 255, 255, 0.92);
+      --radius: 16px;
+    }
+
+    [data-theme="dark"] {
+      --primary: #3b82f6;
+      --primary-dark: #2563eb;
+      --primary-light: rgba(59, 130, 246, 0.14);
+      --accent: #22d3ee;
+      --emerald: #00d4a0;
+      --bg: #0a0f1c;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: #1f2937;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --danger: #f87171;
+      --warning: #fbbf24;
+      --success: #4ade80;
+      --shadow: 0 4px 24px -4px rgba(0, 0, 0, 0.45);
+      --shadow-lg: 0 12px 36px -8px rgba(0, 0, 0, 0.6);
+      --glass: rgba(17, 24, 39, 0.90);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      height: 100%;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+

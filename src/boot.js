@@ -1,0 +1,55 @@
+import { store } from './app/store.js';
+import { TABS, switchTab } from './app/navigation.js';
+import { installErrorLogger, logEvent } from './app/ui.js';
+import { applyTheme } from './services/account.js';
+import { initPeer } from './services/peer.js';
+import { startBackendSync } from './services/backend.js';
+import { initPwa } from './services/pwa.js';
+import { requestGPS, initTapPin } from './services/location.js';
+import { toggleRtcBuses, voteBusOcc } from './services/rtc.js';
+import { startYamlSync } from './services/yaml.js';
+import { refreshRaginaLiveContext } from './services/ragina/engine.js';
+import { trackCoords } from './components/map/mapController.js';
+import { trackLane, chatWithLane, openLaneImage, openSnapViewer } from './services/social.js';
+
+let booted = false;
+let raginaTimer = null;
+
+/**
+ * One-time boot sequence ported from the legacy app: theme, PWA, identity,
+ * GPS, live RTC buses, backend sync, YAML fallback, RAGina live context and
+ * the global bridge used by Leaflet popup buttons.
+ */
+export function bootApp() {
+  if (booted || typeof window === 'undefined') return;
+  booted = true;
+
+  installErrorLogger();
+  applyTheme(store.getState().theme);
+
+  window.__gr = {
+    trackCoords,
+    voteBusOcc,
+    trackLane,
+    chatWithLane,
+    openLaneImage,
+    openSnapViewer,
+  };
+
+  initPwa();
+  initTapPin();
+  initPeer();
+  startBackendSync();
+  requestGPS(false);
+  toggleRtcBuses();
+  startYamlSync();
+
+  const deepTab = new URLSearchParams(window.location.search).get('tab');
+  if (deepTab && TABS.includes(deepTab)) switchTab(deepTab);
+
+  setTimeout(() => { refreshRaginaLiveContext(true); }, 1400);
+  if (raginaTimer) clearInterval(raginaTimer);
+  raginaTimer = setInterval(() => { refreshRaginaLiveContext(false); }, 45000);
+
+  logEvent('GullyRadar booted (React + Vite)', 'success');
+}

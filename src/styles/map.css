@@ -1,0 +1,338 @@
+    .leaflet-container { -webkit-tap-highlight-color: transparent; font-family: 'Inter', sans-serif; }
+    .leaflet-control-attribution {
+      font-size: 0.62rem !important; background: var(--glass) !important;
+      color: var(--muted) !important; backdrop-filter: blur(8px); border-radius: 6px 0 0 0;
+    }
+    .leaflet-control-attribution a { color: var(--primary) !important; }
+
+    /* Logo user pin (📍) */
+    .gr-user-pin-wrap { background: transparent !important; border: none !important; }
+    .gr-user-pin {
+      position: relative; width: 54px; height: 68px;
+      display: flex; align-items: flex-start; justify-content: center;
+      filter: drop-shadow(0 6px 10px rgba(15, 23, 42, 0.32));
+      animation: grPinDrop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .gr-user-pin-ring {
+      position: absolute; left: 50%; bottom: 4px; width: 48px; height: 48px;
+      margin-left: -24px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(37, 99, 235, 0.35), rgba(6, 182, 212, 0.08) 70%);
+      animation: grPinPulse 2.2s ease-out infinite;
+    }
+    .gr-user-pin-bubble {
+      position: relative; width: 44px; height: 44px; border-radius: 50%;
+      background: #fff; border: 3px solid var(--primary); overflow: hidden;
+      box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.85), 0 8px 18px rgba(37, 99, 235, 0.45);
+      z-index: 2;
+    }
+    .gr-user-pin-bubble img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .gr-user-pin-tip {
+      position: absolute; top: 44px; left: 50%; margin-left: -8px; width: 0; height: 0;
+      border-left: 8px solid transparent; border-right: 8px solid transparent;
+      border-top: 16px solid var(--primary); z-index: 1;
+    }
+    .gr-user-pin-tip::after {
+      content: ''; position: absolute; top: -16px; left: -4px;
+      border-left: 4px solid transparent; border-right: 4px solid transparent;
+      border-top: 8px solid rgba(255, 255, 255, 0.45);
+    }
+    .gr-user-pin-dot {
+      position: absolute; bottom: 0; left: 50%; width: 10px; height: 10px; margin-left: -5px;
+      border-radius: 50%; background: var(--emerald); border: 2px solid #fff;
+      box-shadow: 0 0 0 3px rgba(0, 184, 138, 0.22); z-index: 3;
+    }
+    @keyframes grPinPulse {
+      0% { transform: scale(0.55); opacity: 0.85; }
+      100% { transform: scale(1.8); opacity: 0; }
+    }
+    @keyframes grPinDrop {
+      from { transform: translateY(-14px) scale(0.8); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    /* Bottom map dock: HUDs + coords + action bar share one aligned stack */
+    .map-dock {
+      position: absolute;
+      left: max(12px, env(safe-area-inset-left));
+      right: max(12px, env(safe-area-inset-right));
+      bottom: calc(14px + env(safe-area-inset-bottom));
+      z-index: 520;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .map-hud-stack { display: flex; flex-direction: column; gap: 8px; width: 100%; pointer-events: none; }
+    .map-hud-stack > * { pointer-events: auto; }
+    .map-dock-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      pointer-events: none;
+    }
+    .map-dock-row > * { pointer-events: auto; }
+    .map-fab-bar {
+      position: relative;
+      display: flex; align-items: center; gap: 8px;
+      flex-shrink: 0;
+      pointer-events: auto;
+    }
+    .map-fab {
+      width: 40px; height: 40px; border-radius: 13px;
+      background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border); color: var(--text);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 1.05rem; font-weight: 700; cursor: pointer;
+      box-shadow: var(--shadow); transition: transform 0.15s ease, background 0.2s, border-color 0.2s, color 0.2s;
+      touch-action: manipulation;
+    }
+    .map-fab:active { transform: scale(0.92); }
+    .map-fab:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+    .map-fab:disabled { opacity: 0.45; cursor: default; }
+    .map-fab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .map-fab-recenter {
+      width: auto; padding: 0 14px 0 11px; gap: 6px; border-radius: 999px;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 8px 22px -6px rgba(37, 99, 235, 0.65);
+    }
+    .map-fab-recenter span { font-size: 0.76rem; font-weight: 700; letter-spacing: 0.01em; }
+    .map-fab-recenter:hover { color: #fff !important; filter: brightness(1.06); }
+    .map-fab-recenter.following {
+      background: linear-gradient(135deg, #059669, #047857);
+      box-shadow: 0 8px 22px -6px rgba(5, 150, 105, 0.65);
+      animation: grFollowGlow 2s ease-in-out infinite;
+    }
+    .map-fab-north {
+      position: absolute; top: -34px; right: 0; width: 28px; height: 28px;
+      border-radius: 50%; font-size: 0.72rem; color: var(--warning);
+      background: var(--surface); border: 1px solid var(--border);
+    }
+    .map-fab-recenter i, .map-fab i { line-height: 1; }
+    @keyframes grFollowGlow {
+      50% { box-shadow: 0 8px 26px 2px rgba(5, 150, 105, 0.55); }
+    }
+    #compass-needle { display: inline-block; transition: transform 0.25s ease; }
+
+    .map-overlay-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 64px;
+      z-index: 500;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .map-overlay-top > * { pointer-events: auto; }
+
+    .map-search-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 0.55rem 0.9rem;
+      box-shadow: var(--shadow);
+      max-width: 420px;
+    }
+    .map-search-bar input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    .map-search-results {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-lg);
+      max-width: 420px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .search-result-item {
+      padding: 0.65rem 0.9rem;
+      font-size: 0.82rem;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .search-result-item:hover { background: var(--surface-alt); }
+    .search-result-item:last-child { border-bottom: none; }
+
+    .map-chips {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .map-chip {
+      border: 1px solid var(--border);
+      background: var(--glass);
+      backdrop-filter: blur(10px);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: var(--shadow);
+      transition: all 0.2s;
+    }
+    .map-chip.active {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+
+    .map-controls-right {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 500;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .map-ctrl-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      font-size: 1.05rem;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: all 0.2s;
+    }
+    .map-ctrl-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .map-ctrl-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .map-ctrl-btn.sos { background: rgba(239, 68, 68, 0.92); color: #fff; border-color: #ef4444; font-weight: 800; }
+
+    /* Active RTC Bus Pins (MetrePi style) */
+    .bus-pin { display: flex; flex-direction: column; align-items: center; gap: 1px; pointer-events: auto; }
+    .bus-pin-veh { display: inline-flex; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.35)); transition: transform 0.3s ease; }
+    .bus-pin-veh.moving { filter: drop-shadow(0 0 6px rgba(22, 163, 74, 0.65)); }
+    .bus-pin-no {
+      background: #0f172a;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.25);
+      white-space: nowrap;
+      line-height: 1.2;
+    }
+    .occ-chip {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .occ-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* Snapchat-style Public Photo Pins on Map */
+    .snap-pin { display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
+    .snap-pin-ring {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      padding: 2.5px;
+      background: linear-gradient(135deg, #f59e0b, #ec4899, #2563eb);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    }
+    .snap-pin-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 11px;
+      border: 2px solid var(--surface);
+      display: block;
+    }
+    .snap-pin-cap {
+      background: rgba(15, 23, 42, 0.88);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      max-width: 96px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .geo-fallback-banner {
+      width: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-left: 4px solid var(--warning);
+      border-radius: 14px;
+      padding: 0.75rem 1rem;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.8rem;
+      pointer-events: auto;
+    }
+
+    .track-hud {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 0.85rem 1rem;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .map-coords-pill {
+      background: var(--glass);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 0.72rem;
+      font-family: ui-monospace, monospace;
+      color: var(--muted);
+      box-shadow: var(--shadow);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: auto;
+    }
+
+    /* ================= LANES & HIVE ================= */

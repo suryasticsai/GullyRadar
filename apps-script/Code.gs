@@ -22,9 +22,13 @@
  * Optional Script Settings (Project Settings → Script Properties):
  *   SHEET_ID         Spreadsheet ID or full Google Sheets URL (standalone only)
  *   DRIVE_FOLDER_ID  Google Drive folder ID for uploaded photos (optional)
+ *
+ * RAGina `ask` reads your Sheets when available (Posts, RideRequests, Vehicles,
+ * LiveLocations, POIs, Messages) plus live RTC bus / rider context sent by the
+ * app, and falls back to the in-memory Hyderabad guide. No API keys or secrets.
  */
 
-var VERSION = '3.0';
+var VERSION = '3.1';
 
 var SCHEMAS = {
   LiveLocations: ['id', 'lat', 'lng', 'accuracy', 'ts', 'ghost', 'vehicle', 'name', 'updatedAt'],
@@ -54,13 +58,18 @@ var HYDERABAD_GUIDE = {
   metroLines: [
     { name: 'Red Line', color: '#e11d48', from: 'Miyapur', to: 'LB Nagar', stations: ['Miyapur', 'JNTU College', 'KPHB Colony', 'Kukatpally', 'Balanagar', 'Moosapet', 'Bharat Nagar', 'Erragadda', 'ESI Hospital', 'S.R. Nagar', 'Ameerpet', 'Punjagutta', 'Irrum Manzil', 'Khairatabad', 'Lakdi-ka-pul', 'Assembly', 'Nampally', 'Gandhi Bhavan', 'Osmania Medical College', 'MG Bus Station', 'Malakpet', 'New Market', 'Musarambagh', 'Dilsukhnagar', 'Chaitanyapuri', 'Victoria Memorial', 'LB Nagar'] },
     { name: 'Blue Line', color: '#2563eb', from: 'Nagole', to: 'Raidurg', stations: ['Nagole', 'Uppal', 'Stadium', 'NGRI', 'Habsiguda', 'Tarnaka', 'Mettuguda', 'Secunderabad East', 'JBS Parade Ground', 'Begumpet', 'Prakash Nagar', 'Rasoolpura', 'Paradise', 'Ameerpet', 'Madhura Nagar', 'Yusufguda', 'Road No. 5 Jubilee Hills', 'Jubilee Hills Check Post', 'Peddamma Gudi', 'Madhapur', 'Durgam Cheruvu', 'HITEC City', 'Raidurg'] },
-    { name: 'Green Line', color: '#16a34a', from: 'JBS Parade Ground', to: 'Falaknuma', stations: ['JBS Parade Ground', 'Secunderabad West', 'Gandhi Hospital', 'Musheerabad', 'RTC X Roads', 'Chikkadpally', 'Narayanguda', 'Sultan Bazaar', 'MG Bus Station', 'Salarjung Museum', 'Charminar', 'Shalibanda', 'Shamshergunj', 'Jungammetta', 'Falaknuma'] }
+    { name: 'Green Line', color: '#16a34a', from: 'JBS Parade Ground', to: 'MG Bus Station', stations: ['JBS Parade Ground', 'Secunderabad West', 'Gandhi Hospital', 'Musheerabad', 'RTC X Roads', 'Chikkadpally', 'Narayanguda', 'Sultan Bazaar', 'MG Bus Station'], note: 'Operational section: JBS Parade Ground to MG Bus Station. The Old City extension (Salarjung Museum, Charminar, Shalibanda, Falaknuma) is NOT operational yet.' }
   ],
   interchanges: [
     { station: 'Ameerpet', lines: ['Red Line', 'Blue Line'] },
     { station: 'JBS Parade Ground', lines: ['Blue Line', 'Green Line'] },
     { station: 'MG Bus Station', lines: ['Red Line', 'Green Line'] }
-  ]
+  ],
+  underConstructionMetro: {
+    corridor: 'Old City extension (MG Bus Station - Salarjung Museum - Charminar - Shalibanda - Falaknuma)',
+    operational: false,
+    note: 'Charminar metro station is NOT ready or operational. Do not recommend Charminar metro. Nearest operational metro is MG Bus Station (Red & Green lines), then TGSRTC bus/auto.'
+  }
 };
 
 /** Common Hyderabad areas → nearest useful metro station (used by the ask action). */
@@ -87,7 +96,14 @@ var AREA_STATIONS = {
   'nampally': 'Nampally',
   'mehdipatnam': 'Nampally',
   'koti': 'MG Bus Station',
-  'charminar': 'Charminar',
+  'charminar': 'MG Bus Station',
+  'old city': 'MG Bus Station',
+  'laad bazaar': 'MG Bus Station',
+  'chowmahalla': 'MG Bus Station',
+  'shalibanda': 'MG Bus Station',
+  'jungammetta': 'MG Bus Station',
+  'shamshergunj': 'MG Bus Station',
+  'bahadurpura': 'MG Bus Station',
   'secunderabad': 'Secunderabad East',
   'paradise': 'Paradise',
   'alwal': 'Secunderabad East',
@@ -109,8 +125,7 @@ var AREA_STATIONS = {
   's r nagar': 'S.R. Nagar',
   'shamshabad': 'Shamshabad (RGIA)',
   'rajendranagar': 'Shamshabad (RGIA)',
-  'falaknuma': 'Falaknuma',
-  'bahadurpura': 'Falaknuma',
+  'falaknuma': 'MG Bus Station',
   'musheerabad': 'Musheerabad',
   'gandhi hospital': 'Gandhi Hospital',
   'sultan bazaar': 'Sultan Bazaar'
@@ -118,16 +133,16 @@ var AREA_STATIONS = {
 
 /** Landmark → nearest metro access + practical tip. */
 var LANDMARKS = {
-  'charminar': { station: 'Charminar', line: 'Green Line', tip: 'Charminar metro station is a short walk from the monument; Laad Bazaar and Chowmahalla Palace are nearby.' },
+  'charminar': { station: 'MG Bus Station', line: 'Red Line & Green Line', tip: 'Charminar has no operational metro station yet (the Old City extension is not ready). Nearest operational metro: MG Bus Station (Red & Green lines), then a TGSRTC bus or auto (~10-15 min). Laad Bazaar and Chowmahalla Palace are nearby.' },
   'golconda': { station: 'Jubilee Hills Check Post', line: 'Blue Line', tip: 'No metro station at Golconda Fort — take an auto/cab (~20 min) from Jubilee Hills Check Post or Peddamma Gudi.' },
   'hussain sagar': { station: 'Lakdi-ka-pul', line: 'Red Line', tip: 'Lakdi-ka-pul is the closest Red Line station; take a short auto to Necklace Road / Tank Bund.' },
   'tank bund': { station: 'Lakdi-ka-pul', line: 'Red Line', tip: 'Take a short auto from Lakdi-ka-pul (Red Line) or Secunderabad West (Green Line) to Tank Bund.' },
-  'salarjung': { station: 'Salarjung Museum', line: 'Green Line', tip: 'Salarjung Museum has its own Green Line metro station.' },
-  'salar jung': { station: 'Salarjung Museum', line: 'Green Line', tip: 'Salarjung Museum has its own Green Line metro station.' },
+  'salarjung': { station: 'MG Bus Station', line: 'Red Line & Green Line', tip: 'Salarjung Museum does NOT have an operational metro station yet. Nearest operational metro: MG Bus Station (Red & Green lines), then a short bus/auto ride.' },
+  'salar jung': { station: 'MG Bus Station', line: 'Red Line & Green Line', tip: 'Salarjung Museum does NOT have an operational metro station yet. Nearest operational metro: MG Bus Station (Red & Green lines), then a short bus/auto ride.' },
   'birla mandir': { station: 'Lakdi-ka-pul', line: 'Red Line', tip: 'Lakdi-ka-pul (Red Line) is the nearest station, then a short auto up to Birla Mandir.' },
   'ramoji': { station: 'LB Nagar', line: 'Red Line', tip: 'No metro reaches Ramoji Film City — take a cab or TGSRTC bus from LB Nagar / Uppal.' },
   'zoo': { station: 'Nampally', line: 'Red Line', tip: 'Nehru Zoological Park is a short auto/bus ride from Nampally (Red Line) or MG Bus Station.' },
-  'chowmahalla': { station: 'Charminar', line: 'Green Line', tip: 'Chowmahalla Palace is a short walk/auto from Charminar (Green Line).' }
+  'chowmahalla': { station: 'MG Bus Station', line: 'Red Line & Green Line', tip: 'Chowmahalla Palace is near Charminar — there is NO operational metro at Charminar yet. Nearest operational metro is MG Bus Station (Red & Green lines), then a bus/auto.' }
 };
 
 /* =========================================================================
@@ -423,8 +438,13 @@ function planMetro_(a, b) {
   return best;
 }
 
-function routeAnswer_(a, b, plan) {
+function routeAnswer_(a, b, plan, question) {
+  var qn = normText_(question || '');
+  var oldCityDest = /\b(charminar|old city|laad bazaar|chowmahalla|shalibanda|falaknuma|jungammetta|bahadurpura|salarjung)\b/.test(qn);
   var s = '**Metro route: ' + a.station + ' → ' + b.station + '**\n\n';
+  if (oldCityDest) {
+    s += '> **Heads up:** Old City / Charminar has **no operational metro station** yet — the Old City extension is **not ready**. Metro reaches **MG Bus Station**; take a TGSRTC bus or auto for the last 10–15 min.\n\n';
+  }
   if (plan.legs.length === 1 && plan.legs[0].stops === 0) {
     s += 'You are already at **' + a.station + '**. Walk or take a short auto to your destination.\n\n';
   } else {
@@ -435,12 +455,13 @@ function routeAnswer_(a, b, plan) {
     }
     s += '\n';
     for (var j = 0; j < plan.interchanges.length; j++) {
-      s += '- 🔁 Change at **' + plan.interchanges[j] + '** and follow signs for the next line (same station complex).\n';
+      s += '- Change at **' + plan.interchanges[j] + '** and follow signs for the next line (same station complex).\n';
     }
   }
   s += '- No fares/timings guessed: check the [L&T Metro network map](' + HYDERABAD_GUIDE.links.metroMap + ') for live fares and first/last trains.\n';
   s += '- Door-to-door transit directions: [Google Maps](' + mapsDirUrl_(a.station + ' metro station Hyderabad', b.station + ' metro station Hyderabad') + ').\n';
   s += '- Bus backup: [TGSRTC](' + HYDERABAD_GUIDE.links.tgsrtc + ').\n';
+  s += '- Hyderabad Metro lines: **Red Line** (Miyapur ↔ LB Nagar) · **Blue Line** (Raidurg ↔ Nagole) · **Green Line** (JBS Parade Ground ↔ MG Bus Station).\n';
   return s;
 }
 
@@ -450,9 +471,9 @@ function airportAnswer_(question) {
   var L = HYDERABAD_GUIDE.links;
   var s = '**RGIA (Rajiv Gandhi International Airport), Shamshabad**\n\nThere is **no metro line to the airport** — pick one of these:\n\n';
   s += '| Option | How it works | Best for | Live/official link |\n| --- | --- | --- | --- |\n';
-  s += '| 🚌 TGSRTC Pushpak AC bus | Airport express buses from key city points (e.g. JBS, MGBS, Miyapur, HITEC City) | Cheapest, luggage-friendly | [TGSRTC](' + L.tgsrtc + ') |\n';
-  s += '| 🚇 Metro + cab | Take the metro to ' + (origin ? '**' + origin + '** then a cab' : 'Raidurg (Blue Line), Ameerpet (Red/Blue) or LB Nagar (Red), then a cab') + ' | Faster from central/west Hyderabad | [Metro map](' + L.metroMap + ') |\n';
-  s += '| 🚕 Direct cab | Door-to-door cab from your location | Late night or heavy luggage | [Google Maps directions](' + mapsDirUrl_(origin ? origin + ' Hyderabad' : '', 'RGIA Shamshabad Hyderabad') + ') |\n\n';
+  s += '| TGSRTC Pushpak AC bus | Airport express buses from key city points (e.g. JBS, MGBS, Miyapur, HITEC City) | Cheapest, luggage-friendly | [TGSRTC](' + L.tgsrtc + ') |\n';
+  s += '| Metro + cab | Take the metro to ' + (origin ? '**' + origin + '** then a cab' : 'Raidurg (Blue Line), Ameerpet (Red/Blue) or LB Nagar (Red), then a cab') + ' | Faster from central/west Hyderabad | [Metro map](' + L.metroMap + ') |\n';
+  s += '| Direct cab | Door-to-door cab from your location | Late night or heavy luggage | [Google Maps directions](' + mapsDirUrl_(origin ? origin + ' Hyderabad' : '', 'RGIA Shamshabad Hyderabad') + ') |\n\n';
   s += '- Airport info: [hyderabad.aero](' + L.airport + ')\n';
   s += '- Always confirm Pushpak pickup points and timings on the official TGSRTC site before leaving.\n';
   return s;
@@ -523,10 +544,10 @@ function foodAnswer_(question) {
   if (!place && info) place = info.station;
   if (!place) place = 'Hyderabad';
   var s = '**Where to eat in ' + place + '**\n\n| Craving | What Hyderabad is known for | Live search |\n| --- | --- | --- |\n';
-  s += '| 🍛 Biryani | Hyderabadi dum biryani (mutton/chicken) with mirchi ka salan & raita | [Biryani in ' + place + '](' + mapsSearchUrl_('biryani ' + place + ' Hyderabad') + ') |\n';
-  s += '| ☕ Irani chai | Irani chai with Osmania biscuits — old-city favourites | [Irani chai near ' + place + '](' + mapsSearchUrl_('Irani chai ' + place + ' Hyderabad') + ') |\n';
-  s += '| 🥘 Haleem (seasonal) | Special haleem during Ramzan — check live listings | [Haleem near ' + place + '](' + mapsSearchUrl_('haleem ' + place + ' Hyderabad') + ') |\n';
-  s += '| 🍢 Street food | Chaat, kebabs and Irani cafés around Charminar / Laad Bazaar | [Street food in ' + place + '](' + mapsSearchUrl_('street food ' + place + ' Hyderabad') + ') |\n\n';
+  s += '| Biryani | Hyderabadi dum biryani (mutton/chicken) with mirchi ka salan & raita | [Biryani in ' + place + '](' + mapsSearchUrl_('biryani ' + place + ' Hyderabad') + ') |\n';
+  s += '| Irani chai | Irani chai with Osmania biscuits — old-city favourites | [Irani chai near ' + place + '](' + mapsSearchUrl_('Irani chai ' + place + ' Hyderabad') + ') |\n';
+  s += '| Haleem (seasonal) | Special haleem during Ramzan — check live listings | [Haleem near ' + place + '](' + mapsSearchUrl_('haleem ' + place + ' Hyderabad') + ') |\n';
+  s += '| Street food | Chaat, kebabs and Irani cafés around Charminar / Laad Bazaar | [Street food in ' + place + '](' + mapsSearchUrl_('street food ' + place + ' Hyderabad') + ') |\n\n';
   s += '- Ratings, open hours and prices change daily — tap a live search link.\n';
   s += '- More: [Hyderabadi biryani near me](' + HYDERABAD_GUIDE.links.food + ').\n';
   return s;
@@ -557,20 +578,381 @@ function metroOverviewAnswer_(question) {
 
 function genericAskAnswer_() {
   var L = HYDERABAD_GUIDE.links;
-  var s = 'I am RAGina — the Hyderabad guide served by your keyless GullyRadar backend. Ask me about **metro routes, TGSRTC buses, RGIA airport, landmarks or food**.\n\n';
+  var s = 'I am RAGina — the Hyderabad guide served by your keyless GullyRadar backend. Ask me about **metro routes, TGSRTC buses, RGIA airport, landmarks or food**, or about **live RTC buses, live riders, Hive posts, open rides/lanes, saved places and the rider directory** from your Sheets.\n\n';
   s += 'Try:\n- **How to go from Ameerpet to HITEC City?**\n- **Nearest metro station to Charminar?**\n- **Best way to reach RGIA airport from HITEC City?**\n- **Cheap biryani near Charminar?**\n\n';
   s += '| Source | Use it for | Link |\n| --- | --- | --- |\n';
-  s += '| 🚇 L&T Metro | Network map, stations, timings | [ltmetro.com](' + L.metroMap + ') |\n';
-  s += '| 🚌 TGSRTC | City buses, Pushpak airport buses | [tgsrtc.telangana.gov.in](' + L.tgsrtc + ') |\n';
-  s += '| 🚦 Google Maps | Live traffic and transit directions | [Open Maps](' + L.hyderabadTraffic + ') |\n';
-  s += '| ✈️ RGIA Airport | Terminals and airport info | [hyderabad.aero](' + L.airport + ') |\n';
+  s += '| L&T Metro | Network map, stations, timings | [ltmetro.com](' + L.metroMap + ') |\n';
+  s += '| TGSRTC | City buses, Pushpak airport buses | [tgsrtc.telangana.gov.in](' + L.tgsrtc + ') |\n';
+  s += '| Google Maps | Live traffic and transit directions | [Open Maps](' + L.hyderabadTraffic + ') |\n';
+  s += '| RGIA Airport | Terminals and airport info | [hyderabad.aero](' + L.airport + ') |\n';
   return s;
 }
 
-function askQuestion_(rawQuestion) {
+function haversineM_(lat1, lng1, lat2, lng2) {
+  var R = 6371000;
+  var toRad = Math.PI / 180;
+  var dLat = (Number(lat2) - Number(lat1)) * toRad;
+  var dLng = (Number(lng2) - Number(lng1)) * toRad;
+  var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(Number(lat1) * toRad) * Math.cos(Number(lat2) * toRad) *
+    Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function fmtWhen_(value) {
+  if (!value) return '';
+  var d = new Date(value);
+  if (isNaN(d.getTime())) return clean_(value, 24);
+  return d.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+}
+
+function safeRows_(name) {
+  try { return readRows_(name); } catch (err) { return null; }
+}
+
+function sanitizeBuses_(raw) {
+  if (!Array.isArray(raw)) return [];
+  var out = [];
+  for (var i = 0; i < raw.length && out.length < 80; i++) {
+    var b = raw[i] || {};
+    var lat = num_(b.lat != null ? b.lat : b.latitude, null);
+    var lon = num_(b.lon != null ? b.lon : (b.lng != null ? b.lng : b.longitude), null);
+    if (lat === null || lon === null) continue;
+    out.push({
+      route: clean_(b.route || b.route_no || b.service || 'RTC', 24),
+      bus: clean_(b.bus || b.reg || b.vehicle || '', 32),
+      lat: lat,
+      lon: lon,
+      speed: num_(b.speed_kmh != null ? b.speed_kmh : (b.speed != null ? b.speed : 0), 0),
+      fixAge: num_(b.fix_age_s != null ? b.fix_age_s : (b.age != null ? b.age : (b.fixAge != null ? b.fixAge : 0)), 0),
+      bearing: num_(b.bearing, 0)
+    });
+  }
+  return out;
+}
+
+function isActiveBus_(b) {
+  var fix = Number(b && b.fixAge);
+  var spd = Number(b && b.speed);
+  if (!isFinite(fix)) fix = 0;
+  if (!isFinite(spd)) spd = 0;
+  return fix <= 300 && (spd > 1 || fix <= 120);
+}
+
+/** Keyless live TGSRTC bus positions from reclaim.city (best-effort, never throws). */
+function fetchLiveBuses_(lat, lng) {
+  try {
+    if (typeof UrlFetchApp === 'undefined') return [];
+    var url = 'https://api.reclaim.city/transit/v1/buses?system=tgsrtc&lat=' +
+      num_(lat, 17.3850).toFixed(5) + '&lon=' + num_(lng, 78.4867).toFixed(5) +
+      '&radius_m=15000&limit=150';
+    var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: { Accept: 'application/json' } });
+    if (!res || res.getResponseCode() !== 200) return [];
+    var data = JSON.parse(res.getContentText());
+    var raw = Array.isArray(data.buses) ? data.buses : [];
+    var active = raw.filter(function (b) {
+      var fix = b.fix_age_s != null ? Number(b.fix_age_s) : 9999;
+      var spd = b.speed_kmh != null ? Number(b.speed_kmh) : 0;
+      return fix <= 300 && (spd > 1 || fix <= 120);
+    });
+    return sanitizeBuses_(active);
+  } catch (err) {
+    return [];
+  }
+}
+
+function wantsLiveBusData_(q) {
+  if (!/\b(bus|buses|rtc|tgsrtc)\b/.test(q)) return false;
+  if (/\b(bus|buses)\s+(station|stop|stand|depot|terminal|route map)\b/.test(q)) return false;
+  if (/\b(live|active|track|tracking|running|currently|real.?time)\b/.test(q)) return true;
+  if (/\b(near me|nearby|around me|near my location)\b/.test(q)) return true;
+  if (/\b(where|position|positions|location|locations)\b/.test(q) && !/\b(station|stop|stand|depot|terminal)\b/.test(q)) return true;
+  return /\b(?:bus|buses|rtc|route)\s*(?:no\.?\s*|number\s*)?[a-z]{0,3}-?\d{1,4}[a-z]?\b/.test(q);
+}
+
+function wantsLiveRiderData_(q) {
+  return /\b(live|online|active|nearby|near me|locations?|positions?)\b/.test(q) &&
+    /\b(riders?|vehicles?|people|community|members?|drivers?)\b/.test(q);
+}
+
+function liveBusesAnswer_(buses, question, lat, lng) {
+  var q = normText_(question);
+  var list = (buses || []).filter(isActiveBus_);
+  if (!list.length) {
+    return '**Live TGSRTC buses**\n\nNo active TGSRTC bus positions are available right now. Open the Pulse Map and tap **Active RTC** to refresh live GPS near you, or check the [official TGSRTC site](' + HYDERABAD_GUIDE.links.tgsrtc + ').';
+  }
+  var routeMatch = question.match(/\b(?:bus|route|rtc)\s*(?:no\.?\s*|number\s*)?([A-Za-z]{0,3}-?\d{1,4}[A-Za-z]?)\b/i);
+  var filterRoute = routeMatch ? routeMatch[1] : '';
+  if (filterRoute) {
+    var filtered = list.filter(function (b) {
+      var r = String(b.route || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      var n = String(filterRoute).toUpperCase().replace(/[^A-Z0-9]/g, '');
+      return n && (r === n || r.indexOf(n) === 0 || r.indexOf(n) !== -1);
+    });
+    list = filtered;
+  }
+  if (!list.length) {
+    return '**Live TGSRTC buses**\n\nNo active bus matching **' + clean_(filterRoute, 12) + '** is currently reporting GPS nearby. It may be sleeping, off-route or out of the 15 km radius. Try **Active RTC** on the Pulse Map or check [TGSRTC](' + HYDERABAD_GUIDE.links.tgsrtc + ').';
+  }
+  var useLat = num_(lat, null), useLng = num_(lng, null);
+  list = list.map(function (b) {
+    var dist = (useLat !== null && useLng !== null) ? haversineM_(useLat, useLng, b.lat, b.lon) : null;
+    return { b: b, dist: dist };
+  }).sort(function (a, b) {
+    if (a.dist === null || b.dist === null) return Number(a.b.fixAge) - Number(b.b.fixAge);
+    return a.dist - b.dist;
+  });
+
+  var s = '**Live TGSRTC buses' + (filterRoute ? ' · route ' + clean_(filterRoute, 12) : '') + '**\n\n';
+  s += '| Route | Bus / reg | Speed | GPS age | Distance | Open |\n| --- | --- | --- | --- | --- | --- |\n';
+  var shown = Math.min(list.length, 8);
+  for (var i = 0; i < shown; i++) {
+    var b = list[i].b;
+    var d = list[i].dist;
+    s += '| **' + clean_(b.route, 16) + '** | ' + (clean_(b.bus, 20) || '—') + ' | ' + Math.round(Number(b.speed) || 0) + ' km/h | ' +
+      Math.round(Number(b.fixAge) || 0) + 's ago | ' +
+      (d !== null ? (d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km') : '—') + ' | ' +
+      '[Track](' + mapsSearchUrl_('bus ' + b.route + ' ' + b.bus + ' Hyderabad') + ') |\n';
+  }
+  s += '\nShowing **' + shown + ' of ' + list.length + '** active buses (sleeping/stopped buses are hidden). ';
+  s += 'Refresh **Active RTC** on the Pulse Map for live markers and tap a bus to track it.\n\n';
+  s += '- Live map source: [reclaim.city TGSRTC feed](https://api.reclaim.city/transit/v1/buses?system=tgsrtc) · [Official TGSRTC](' + HYDERABAD_GUIDE.links.tgsrtc + ')';
+  return s;
+}
+
+function postsAnswer_(rows) {
+  var posts = (rows || []).slice().sort(function (a, b) {
+    return String(b.createdAt).localeCompare(String(a.createdAt));
+  });
+  var now = Date.now();
+  posts = posts.filter(function (p) { return !p.expiresAt || Number(p.expiresAt) > now; });
+  if (!posts.length) return '**Hive community posts**\n\nNo community posts have been shared yet. Open **Hive** in GullyRadar and tap **New Post** to alert your gully.';
+  var s = '**Latest Hive community posts** (' + posts.length + ')\n\n| When | Author | Tag | Post |\n| --- | --- | --- | --- |\n';
+  for (var i = 0; i < Math.min(posts.length, 10); i++) {
+    var p = posts[i];
+    var text = clean_(p.title ? (p.title + (p.body ? ' — ' + p.body : '')) : p.body, 180).replace(/\|/g, '/');
+    s += '| ' + fmtWhen_(p.createdAt) + ' | ' + (clean_(p.createdBy, 30) || 'Rider') + ' | ' + (clean_(p.tag, 20) || 'Community') + ' | ' + text + ' |\n';
+  }
+  s += '\n- Open the **Hive** tab to like, comment or add a post.';
+  return s;
+}
+
+function ridesAnswer_(rows) {
+  var rides = (rows || []).filter(function (r) {
+    var st = String(r.status || '').toLowerCase();
+    return st !== 'completed' && st !== 'cancelled' && st !== 'closed';
+  }).sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
+  if (!rides.length) return '**Open community rides / lanes**\n\nNo open ride lanes right now. Open **Lanes** → **Post Lane** to share your route and seats.';
+  var s = '**Open community rides / lanes** (' + rides.length + ')\n\n| Route | Host / plate | Vehicle | Seats | Time | Fare | Tags |\n| --- | --- | --- | --- | --- | --- | --- |\n';
+  for (var i = 0; i < Math.min(rides.length, 12); i++) {
+    var r = rides[i];
+    s += '| ' + clean_(r.route, 70) + ' | ' + (clean_(r.driver, 30) || 'Rider') + ' · ' + normalizeVehicle_(r.plate) + ' | ' +
+      clean_(r.vehicle, 20) + ' | ' + num_(r.seats, 0) + ' | ' + clean_(r.time, 24) + ' | ' +
+      (Number(r.fare) > 0 ? 'Rs ' + Number(r.fare) : 'Free') + ' | ' + clean_(r.tags, 40) + ' |\n';
+  }
+  s += '\n- Message the host by their vehicle registration number in **Peer Chat**, or open **Lanes** to join.';
+  return s;
+}
+
+function directoryAnswer_(vehicles, liveRows, question, opts) {
+  var plateMatch = String(question).toUpperCase().match(/\b[A-Z]{2}\s?\d{1,2}\s?[A-Z]{1,3}\s?\d{1,4}\b/);
+  if (plateMatch) {
+    var plate = normalizeVehicle_(plateMatch[0]);
+    var found = null;
+    var rows = vehicles || [];
+    for (var i = 0; i < rows.length; i++) {
+      if (normalizeVehicle_(rows[i].vehicle) === plate) { found = rows[i]; break; }
+    }
+    if (!found) return '**Vehicle lookup · ' + plate + '**\n\nNo registered rider found for **' + plate + '**. They may not have set up GullyRadar yet.';
+    return '**Vehicle lookup · ' + plate + '**\n\n| Field | Value |\n| --- | --- |\n| Rider | ' + (clean_(found.name, 50) || 'Rider') + ' |\n| Open chat ID | ' + plate + ' |\n| Updated | ' + fmtWhen_(found.updatedAt) + ' |\n\n- Open **Peer Chat** and message **' + plate + '** directly.';
+  }
+  var s = '';
+  var live = liveRows || [];
+  if (live.length) {
+    var lat = opts && opts.context ? num_(opts.context.lat, null) : null;
+    var lng = opts && opts.context ? num_(opts.context.lng, null) : null;
+    var items = live.map(function (r) {
+      var dist = (lat !== null && lng !== null) ? haversineM_(lat, lng, num_(r.lat, 0), num_(r.lng, 0)) : null;
+      return { r: r, dist: dist };
+    }).sort(function (a, b) {
+      if (a.dist === null || b.dist === null) return Number(b.r.ts || 0) - Number(a.r.ts || 0);
+      return a.dist - b.dist;
+    });
+    s += '**Live riders / vehicles** (' + items.length + ' active in the last 30 min)\n\n| Rider | Vehicle | Accuracy | Last GPS | Distance |\n| --- | --- | --- | --- | --- |\n';
+    for (var j = 0; j < Math.min(items.length, 10); j++) {
+      var lr = items[j].r;
+      var d = items[j].dist;
+      var ageMin = Math.max(0, Math.round((Date.now() - Number(lr.ts || 0)) / 60000));
+      s += '| ' + (clean_(lr.name, 30) || 'Rider') + ' | ' + (normalizeVehicle_(lr.vehicle) || '—') + ' | ' +
+        Math.round(num_(lr.accuracy, 0)) + ' m | ' + ageMin + ' min ago | ' +
+        (d !== null ? (d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km') : '—') + ' |\n';
+    }
+    s += '\n';
+  }
+  if (vehicles && vehicles.length) {
+    s += '**Registered rider directory** (' + vehicles.length + ')\n\n| Vehicle (open ID) | Rider | Updated |\n| --- | --- | --- |\n';
+    for (var k = 0; k < Math.min(vehicles.length, 15); k++) {
+      s += '| ' + normalizeVehicle_(vehicles[k].vehicle) + ' | ' + (clean_(vehicles[k].name, 40) || 'Rider') + ' | ' + fmtWhen_(vehicles[k].updatedAt) + ' |\n';
+    }
+    s += '\n- Look up a plate with **"Find rider TS09AB1234"** or open **Peer Chat** to message them.';
+  }
+  if (!s) return '**Community directory**\n\nNo riders are registered in the backend yet. Sign in with your vehicle registration number in GullyRadar to appear here.';
+  return s;
+}
+
+function poisAnswer_(rows) {
+  if (!rows || !rows.length) return '**Community places (POIs)**\n\nNo community places have been saved yet. Use the map pin tool or Nearby to discover places around you.';
+  var s = '**Community places (POIs)** (' + rows.length + ')\n\n| Place | Category | Notes | Added by |\n| --- | --- | --- | --- |\n';
+  for (var i = 0; i < Math.min(rows.length, 15); i++) {
+    var p = rows[i];
+    s += '| ' + (clean_(p.name, 50) || 'Place') + ' | ' + clean_(p.category, 24) + ' | ' + clean_(p.description, 120).replace(/\|/g, '/') + ' | ' + (clean_(p.createdBy, 30) || 'Rider') + ' |\n';
+  }
+  return s + '\n- These are shared community pins from the **POIs** sheet; open the Pulse Map for nearby OSM fuel/ATM/pharmacy stops too.';
+}
+
+function messagesAnswer_(vehicle, rowsOpt) {
+  var v = normalizeVehicle_(vehicle);
+  if (!v) return '**Vehicle chat messages**\n\nSet your vehicle registration number in **Settings** (your open chat ID) and ask again to see your messages. Chats are private per vehicle plate.';
+  var rows = rowsOpt || readRows_('Messages');
+  var mine = rows.filter(function (m) {
+    var to = normalizeVehicle_(m.toVehicle) || normalizeVehicle_(m.to);
+    return to === v;
+  }).sort(function (a, b) { return Number(b.ts) - Number(a.ts); }).slice(0, 10);
+  if (!mine.length) return '**Vehicle chat messages · ' + v + '**\n\nNo messages for your plate yet. Open **Peer Chat** and message a host by their vehicle number.';
+  var s = '**Latest messages for ' + v + '** (' + mine.length + ')\n\n| From | Message | Received |\n| --- | --- | --- |\n';
+  for (var i = 0; i < mine.length; i++) {
+    var m = mine[i];
+    var from = normalizeVehicle_(m.fromVehicle) || clean_(m.from, 30) || 'Rider';
+    s += '| ' + from + ' | ' + clean_(m.text, 160).replace(/\|/g, '/') + ' | ' + (m.ts ? fmtWhen_(Number(m.ts)) : '') + ' |\n';
+  }
+  return s + '\n- Messages are only shown for your own vehicle plate; open **Peer Chat** to reply.';
+}
+
+function raginaDataAnswer_(question, opts) {
+  var q = normText_(question);
+  opts = opts || {};
+  var context = opts.context || {};
+
+  // Live RTC buses (context passed from the app, or keyless public feed).
+  if (wantsLiveBusData_(q) || /\b(rtc|tgsrtc)\s+buses?\s+(live|now|nearby|around)\b/.test(q)) {
+    var buses = sanitizeBuses_(opts.buses || context.buses || []);
+    var lat = num_(context.lat, null), lng = num_(context.lng, null);
+    if (!buses.length && !context.buses && !opts.buses) {
+      buses = fetchLiveBuses_(lat === null ? 17.3850 : lat, lng === null ? 78.4867 : lng);
+    }
+    return { answer: liveBusesAnswer_(buses, question, lat, lng), dataUsed: ['RTC live'] };
+  }
+
+  // Live riders / vehicles near me.
+  if (wantsLiveRiderData_(q)) {
+    var liveRows = getSafeLive_();
+    if (liveRows === null) liveRows = Array.isArray(context.live) ? context.live : [];
+    return { answer: directoryAnswer_(null, liveRows, question, opts), dataUsed: ['LiveLocations'] };
+  }
+
+  // Messages for the asking vehicle only.
+  if (/\b(messages?|inbox|unread|chats?)\b/.test(q)) {
+    var msgRows = safeRows_('Messages');
+    if (msgRows !== null) {
+      return { answer: messagesAnswer_(opts.vehicle, msgRows), dataUsed: ['Messages'] };
+    }
+  }
+
+  // Posts / Hive / community updates.
+  if (/\b(posts?|hive|community (feed|updates?|news)|what s (new|happening|going on)|what is (new|happening|going on)|latest (updates?|posts?|news)|feed)\b/.test(q)) {
+    var postRows = safeRows_('Posts');
+    if (postRows !== null) {
+      var out = postsAnswer_(postRows);
+      if (/\b(poi|pois|places?)\b/.test(q)) {
+        var poiRows = safeRows_('POIs');
+        if (poiRows !== null) out += '\n\n' + poisAnswer_(poiRows);
+      }
+      return { answer: out, dataUsed: ['Posts'] };
+    }
+  }
+
+  // Open rides / lanes.
+  if (/\b(lanes?|rides?|carpool|car pool|share ride|open seats?|seats? available|who is (going|driving)|ride requests?|community transport)\b/.test(q)) {
+    try {
+      return { answer: ridesAnswer_(getOpenRides_()), dataUsed: ['RideRequests'] };
+    } catch (err) { /* fall through */ }
+  }
+
+  // Saved community POIs.
+  if (/\b(pois?|saved places?|community places?|added places?|place markers?|points? of interest)\b/.test(q)) {
+    var pRows = safeRows_('POIs');
+    if (pRows !== null) return { answer: poisAnswer_(pRows), dataUsed: ['POIs'] };
+  }
+
+  // Sheet/database stats.
+  if (/\b(sheet|sheets|database|backend data|stats?|statistics|how many (posts|rides|lanes|vehicles|messages|pois)|data counts?|health)\b/.test(q)) {
+    var counts = null;
+    try {
+      counts = {
+        posts: readRows_('Posts').length,
+        lanes: readRows_('RideRequests').length,
+        vehicles: readRows_('Vehicles').length,
+        liveLocations: readRows_('LiveLocations').length,
+        pois: readRows_('POIs').length,
+        messages: readRows_('Messages').length
+      };
+    } catch (err) { counts = null; }
+    if (counts) {
+      return {
+        answer: '**GullyRadar Sheet data**\n\n| Sheet | Rows |\n| --- | --- |\n' +
+          '| Posts (Hive) | ' + counts.posts + ' |\n| RideRequests (Lanes) | ' + counts.lanes + ' |\n| Vehicles (directory) | ' + counts.vehicles + ' |\n' +
+          '| LiveLocations | ' + counts.liveLocations + ' |\n| POIs | ' + counts.pois + ' |\n| Messages | ' + counts.messages + ' |\n\n' +
+          'Ask me about **latest posts**, **open rides**, **live riders**, **saved places**, **my messages**, or **live RTC buses**.',
+        dataUsed: ['Posts', 'RideRequests', 'Vehicles', 'LiveLocations', 'POIs', 'Messages']
+      };
+    }
+  }
+
+  // Directory / plate lookup / registration list.
+  if (/\b(directory|registered (riders?|vehicles?)|rider list|vehicle list|who is registered|find (a )?(rider|vehicle|owner)|lookup|vehicle lookup)\b/.test(q) ||
+      /\b[A-Z]{2}\s?\d{1,2}\s?[A-Z]{1,3}\s?\d{1,4}\b/.test(String(question).toUpperCase())) {
+    var vehicles = safeRows_('Vehicles');
+    if (vehicles !== null) {
+      var liveForDir = (/\b(live|online|nearby|near me|active)\b/.test(q)) ? getSafeLive_() : [];
+      return { answer: directoryAnswer_(vehicles, liveForDir || [], question, opts), dataUsed: ['Vehicles'] };
+    }
+  }
+
+  // Any sheet mention → summary of all.
+  if (/\b(sheet|sheets|backend data|everything|overview|summary)\b/.test(q) && /\b(posts?|lanes?|rides?|vehicles?|pois?|data|sheet|backend|everything|overview|summary)\b/.test(q)) {
+    var parts = [];
+    var used = [];
+    var postsAll = safeRows_('Posts');
+    if (postsAll !== null) { parts.push(postsAnswer_(postsAll)); used.push('Posts'); }
+    try { parts.push(ridesAnswer_(getOpenRides_())); used.push('RideRequests'); } catch (err) {}
+    var dirAll = safeRows_('Vehicles');
+    if (dirAll !== null) { parts.push(directoryAnswer_(dirAll, getSafeLive_() || [], question, opts)); used.push('Vehicles'); }
+    var poiAll = safeRows_('POIs');
+    if (poiAll !== null) { parts.push(poisAnswer_(poiAll)); used.push('POIs'); }
+    if (parts.length) return { answer: parts.join('\n\n'), dataUsed: used };
+  }
+
+  return null;
+}
+
+function getSafeLive_() {
+  try {
+    var cutoff = Date.now() - 30 * 60 * 1000;
+    return getLiveLocations_(0).filter(function (r) { return Number(r.ts || 0) >= cutoff; });
+  } catch (err) {
+    return null;
+  }
+}
+
+function askQuestion_(rawQuestion, opts) {
   var question = clean_(rawQuestion, 400);
   var q = normText_(question);
   if (!q) return { question: question, answer: genericAskAnswer_() };
+
+  var dataRes = raginaDataAnswer_(question, opts || {});
+  if (dataRes && dataRes.answer) {
+    return { question: question, answer: dataRes.answer, dataUsed: dataRes.dataUsed || [] };
+  }
 
   if (/\b(airport|rgia|shamshabad|flight|flights)\b/.test(q)) {
     return { question: question, answer: airportAnswer_(question) };
@@ -582,7 +964,7 @@ function askQuestion_(rawQuestion) {
     var b = findStation_(route.to);
     if (a && b && a.lines.length && b.lines.length) {
       var plan = planMetro_(a, b);
-      if (plan) return { question: question, answer: routeAnswer_(a, b, plan) };
+      if (plan) return { question: question, answer: routeAnswer_(a, b, plan, question) };
     }
   }
 
@@ -612,10 +994,12 @@ function askQuestion_(rawQuestion) {
   return { question: question, answer: genericAskAnswer_() };
 }
 
-function askResponse_(rawQuestion) {
+function askResponse_(rawQuestion, opts) {
   var question = clean_(rawQuestion, 400);
+  opts = opts || {};
   try {
-    var res = askQuestion_(question);
+    var res = askQuestion_(question, opts);
+    var used = res.dataUsed || [];
     return {
       ok: true,
       action: 'ask',
@@ -623,7 +1007,8 @@ function askResponse_(rawQuestion) {
       keyless: true,
       question: res.question,
       answer: res.answer,
-      source: 'gullyradar-apps-script',
+      source: used.length ? 'gullyradar-sheets+guide' : 'gullyradar-apps-script',
+      dataUsed: used,
       guideUpdated: HYDERABAD_GUIDE.updated,
       links: HYDERABAD_GUIDE.links
     };
@@ -636,6 +1021,7 @@ function askResponse_(rawQuestion) {
       question: question,
       answer: genericAskAnswer_(),
       source: 'gullyradar-apps-script',
+      dataUsed: [],
       guideUpdated: HYDERABAD_GUIDE.updated,
       links: HYDERABAD_GUIDE.links,
       error: errorText_(err)
@@ -657,7 +1043,13 @@ function doGet(e) {
     }
     if (action === 'ask') {
       var askQuestion = params.q || params.query || params.question || params.prompt || params.text || params.message || params.input || '';
-      return json_(askResponse_(askQuestion));
+      var getBuses = [];
+      try { if (params.buses) getBuses = sanitizeBuses_(JSON.parse(params.buses)); } catch (err) { getBuses = []; }
+      return json_(askResponse_(askQuestion, {
+        vehicle: params.vehicle || params.plate || '',
+        buses: getBuses,
+        context: { lat: num_(params.lat, null), lng: num_(params.lng, null) }
+      }));
     }
     if (action === 'guide') {
       return json_(HYDERABAD_GUIDE);
@@ -731,7 +1123,12 @@ function doPost(e) {
     var action = String(body.action || body.type || (hasAskField ? 'ask' : '')).toLowerCase();
     if (action === 'ask') {
       var askQ = body.q || body.question || body.prompt || body.query || body.input || body.text || body.message || '';
-      return json_(askResponse_(askQ));
+      var ctx = (body.context && typeof body.context === 'object') ? body.context : {};
+      return json_(askResponse_(askQ, {
+        vehicle: body.vehicle || ctx.vehicle || '',
+        buses: sanitizeBuses_(body.buses || ctx.buses || []),
+        context: ctx
+      }));
     }
     if (action === 'location') return json_(upsertLocation_(body));
     if (action === 'post' || action === 'post_hive') return json_(createPost_(body));
