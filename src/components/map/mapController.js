@@ -2,7 +2,7 @@ import { store } from '../../app/store.js';
 import { showProgress, showToast } from '../../app/ui.js';
 import { esc, fmtAgo, haversineM, isValidLatLng } from '../../utils/format.js';
 import {
-  SNAP_DOT_RETENTION_MS, SNAP_TTL_MS, isSnapExpired, snapDotColor,
+  SNAP_DOT_RETENTION_MS, SNAP_TTL_MS, isSnapExpired, snapDotColor, snapTtlMs,
 } from '../../utils/models.js';
 import { faIcon, vehicleTypeInfo } from '../../utils/icons.js';
 import { normalizeVehicle } from '../../utils/vehicle.js';
@@ -48,6 +48,37 @@ let firstGpsCentred = false;
 let tapPinHandler = null;
 let lastState = null;
 let suppressMapClick = false;
+
+let tempSnapMarker = null;
+
+function showTempSnapPin(lat, lng) {
+  if (!map || typeof window.L === 'undefined' || !isValidLatLng(lat, lng)) return;
+  clearTempSnapPin();
+  const icon = window.L.divIcon({
+    className: '',
+    html: `<div class="insta-temp-pin"><span class="insta-temp-ring"></span><svg width="34" height="42" viewBox="0 0 34 42" aria-hidden="true"><path d="M17 1C8.7 1 2 7.7 2 16c0 10.5 13.2 24.6 13.8 25.2a1.8 1.8 0 0 0 2.4 0C18.8 40.6 32 26.5 32 16 32 7.7 25.3 1 17 1Z" fill="#ec4899" stroke="#fff" stroke-width="2"/><circle cx="17" cy="16" r="6" fill="#fff"/></svg></div>`,
+    iconSize: [34, 42],
+    iconAnchor: [17, 40],
+  });
+  tempSnapMarker = window.L.marker([lat, lng], { icon, zIndexOffset: 900, interactive: false }).addTo(map);
+}
+
+export function clearTempSnapPin() {
+  if (tempSnapMarker && map) {
+    try { map.removeLayer(tempSnapMarker); } catch { /* ignore */ }
+  }
+  tempSnapMarker = null;
+}
+
+/** Opens the InstaSnap composer pinned at a map point (tap-arm or long-press). */
+export function openInstaSnapAt(lat, lng) {
+  const la = Number(lat), lo = Number(lng);
+  if (!isValidLatLng(la, lo)) return false;
+  if (store.getState().modal?.type === 'snap') return false;
+  showTempSnapPin(la, lo);
+  store.set({ snapArm: false, modal: { type: 'snap', data: { lat: la, lng: lo, fromTap: true, longPress: true } } });
+  return true;
+}
 
 export function setTapPinHandler(fn) { tapPinHandler = fn; }
 export function getMap() { return map; }
@@ -100,13 +131,46 @@ export function initMap(container) {
       return;
     }
     if (suppressMapClick) return;
-    if (map._popup) { map.closePopup(); return; }
-    // Tapping the map composes a public snap / Hive post pinned to that point.
+    // Plain taps just explore the map. The camera/pin button arms InstaSnap
+    // placement (snapArm), and long-pressing anywhere opens it too.
+    if (!st.snapArm) return;
     const lat = Number(e.latlng?.lat);
     const lng = Number(e.latlng?.lng);
     if (!isValidLatLng(lat, lng)) return;
-    store.set({ snapArm: false, modal: { type: 'snap', data: { lat, lng, fromTap: true } } });
+    openInstaSnapAt(lat, lng);
   });
+
+  // Long-press anywhere on the map -> drop a pin + open the InstaSnap composer.
+  const containerEl = map.getContainer();
+  let lpTimer = null;
+  let lpStart = null;
+  const lpCancel = () => {
+    if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+    lpStart = null;
+  };
+  containerEl.addEventListener('contextmenu', (e) => { e.preventDefault(); });
+  containerEl.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.target?.closest?.('.leaflet-popup, .leaflet-marker-icon, .leaflet-control-attribution')) return;
+    lpStart = { x: e.clientX, y: e.clientY };
+    if (lpTimer) clearTimeout(lpTimer);
+    lpTimer = setTimeout(() => {
+      lpTimer = null;
+      lpStart = null;
+      const pt = map.mouseEventToContainerPoint(e);
+      const ll = map.containerPointToLatLng(pt);
+      suppressMapClick = true;
+      setTimeout(() => { suppressMapClick = false; }, 450);
+      try { navigator.vibrate?.(35); } catch { /* ignore */ }
+      openInstaSnapAt(Number(ll.lat), Number(ll.lng));
+    }, 550);
+  });
+  containerEl.addEventListener('pointermove', (e) => {
+    if (!lpStart || !lpTimer) return;
+    if (Math.hypot(e.clientX - lpStart.x, e.clientY - lpStart.y) > 12) lpCancel();
+  });
+  containerEl.addEventListener('pointerup', lpCancel);
+  containerEl.addEventListener('pointercancel', lpCancel);
   map.on('rotate', updateCompassUi);
   map.on('zoomend', updateZoomUi);
   map.on('moveend', () => {
@@ -121,7 +185,7 @@ export function initMap(container) {
 
   if (!localStorage.getItem('gr_map_hint_seen')) {
     localStorage.setItem('gr_map_hint_seen', '1');
-    setTimeout(() => showToast('Drag to explore · Pinch to zoom · Twist with two fingers to rotate 360°', 'info'), 900);
+    setTimeout(() => showToast('Drag to explore · Pinch to zoom · Long-press the map to drop an InstaSnap', 'info'), 900);
   }
   return map;
 }
@@ -133,6 +197,7 @@ export function destroyMap() {
   snapMarkers = [];
   poiMarkers = [];
   peerMarkers.clear();
+  tempSnapMarker = null;
   userMarker = null;
   userCircle = null;
   trackLine = null;
@@ -254,6 +319,7 @@ export function toggleSnaps() {
 
 /* ---------- Rendering driven by store changes ---------- */
 function renderFromState(st, force) {
+  if (!st.modal?.type) clearTempSnapPin();
   if (!map) return;
   const prev = lastState || {};
   const stChanged = (key) => force || prev[key] !== st[key];
@@ -439,7 +505,7 @@ function renderSnapMarkers(snaps, showSnaps) {
     const safe = String(s.id || '').replace(/[^\w-]/g, '');
     const expired = !!s.archived || isSnapExpired(s, now);
     if (expired) {
-      const archivedAt = Number(s.archivedAt) || (Number(s.ts) + SNAP_TTL_MS);
+      const archivedAt = Number(s.archivedAt) || (Number(s.ts) + snapTtlMs(s));
       // Keep coloured dots for a week after archiving; older ones disappear.
       if ((now - archivedAt) > SNAP_DOT_RETENTION_MS) return;
       const color = snapDotColor(s.category);

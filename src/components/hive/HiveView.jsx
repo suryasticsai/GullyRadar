@@ -11,6 +11,7 @@ import { fmtDist, fmtExpiresIn, isValidLatLng } from '../../utils/format.js';
 import { SNAP_TTL_MS, isSnapExpired } from '../../utils/models.js';
 import Avatar from '../ui/Avatar.jsx';
 import MediaSlider from '../ui/MediaSlider.jsx';
+import VideoEmbed from '../ui/VideoEmbed.jsx';
 
 function StatusCircles({ st, groups }) {
   // People without an active snap/post status still get a ring so they can be reached.
@@ -107,8 +108,8 @@ export default function HiveView({ active = true }) {
               </p>
             </div>
             <div className="hive-quick-actions">
-              <button className="btn-outline" onClick={() => { switchTab('map'); showToast('Tap anywhere on the map to drop a photo snap', 'info'); }}>
-                <i className="bi bi-geo-alt"></i> Tap map to snap
+              <button className="btn-outline" onClick={() => { switchTab('map'); showToast('Long-press anywhere on the map to drop an InstaSnap', 'info'); }}>
+                <i className="bi bi-geo-alt"></i> Long-press map to snap
               </button>
             </div>
           </div>
@@ -161,6 +162,7 @@ export default function HiveView({ active = true }) {
                       onOpen={(src) => openModal('lightbox', { src, images, caption: p.title || p.body || 'Hive photo' })}
                     />
                   )}
+                  {p.videoUrl && <VideoEmbed url={p.videoUrl} title={p.title || 'Hive video'} className="hive-video" />}
                   {tags.length > 0 && (
                     <div className="pill-row">
                       {tags.map((t) => <span className="pill-badge subtle" key={t}>#{t}</span>)}

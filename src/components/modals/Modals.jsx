@@ -14,12 +14,14 @@ import {
 import { triggerInstallPrompt } from '../../services/pwa.js';
 import { setMapTheme, trackCoords, flyTo } from '../map/mapController.js';
 import { fmtDist, fmtAgo, haversineM } from '../../utils/format.js';
-import { SNAP_TTL_MS, isSnapExpired } from '../../utils/models.js';
+import { SNAP_TTL_MS, isSnapExpired, snapTtlMs } from '../../utils/models.js';
+import { embedInfo } from '../../utils/video.js';
 import { makeQrDataUrl } from '../../utils/qr.js';
 import Avatar from '../ui/Avatar.jsx';
 import PhotoUploader from '../ui/PhotoUploader.jsx';
 import SlideToSubmit from '../ui/SlideToSubmit.jsx';
 import MediaSlider from '../ui/MediaSlider.jsx';
+import VideoEmbed from '../ui/VideoEmbed.jsx';
 
 function Shell({ title, icon, iconColor, maxWidth, onClose, children, headerStyle, boxClass = '', backdropClose = true }) {
   return (
@@ -362,6 +364,10 @@ function SnapModal({ data, onClose }) {
   const [category, setCategory] = useState('Traffic');
   const [caption, setCaption] = useState('');
   const [tags, setTags] = useState('');
+  const [placeLabel, setPlaceLabel] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
+  const [ttlMs, setTtlMs] = useState('86400000');
+  const [anon, setAnon] = useState(false);
   const [links, setLinks] = useState({ youtubeUrl: '', instagramUrl: '', liveUrl: '', linkUrl: '', w2gUrl: '' });
   const [postToHive, setPostToHive] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -369,13 +375,20 @@ function SnapModal({ data, onClose }) {
 
   const lat = data?.lat != null ? Number(data.lat) : st.coords.lat;
   const lng = data?.lng != null ? Number(data.lng) : st.coords.lng;
-  const pointLabel = data?.fromTap ? 'Pinned where you tapped' : (data?.lat != null ? 'Pinned at chosen map point' : 'Pinned at your live location');
+  const pointLabel = data?.longPress
+    ? 'Pinned where you long-pressed'
+    : data?.fromTap
+      ? 'Pinned where you tapped'
+      : (data?.lat != null ? 'Pinned at chosen map point' : 'Pinned at your live location');
+  const ttlLabel = ttlMs === '21600000' ? '6h' : ttlMs === '259200000' ? '3 days' : '24h';
+  const videoInfo = embedInfo(videoUrl);
 
   const submit = async () => {
     if (busy || !photos.length) return;
     setBusy(true);
     const res = await submitMapSnap({
       category, caption: caption.trim(), tags, ...links, postToHive, lat, lng, photoItems: photos,
+      videoUrl: videoUrl.trim(), placeLabel: placeLabel.trim(), ttlMs: Number(ttlMs), anon,
     }, null);
     setBusy(false);
     if (res) onClose();
@@ -383,12 +396,12 @@ function SnapModal({ data, onClose }) {
   };
 
   return (
-    <Shell title="Drop Public Snap on Map" icon="bi-camera-fill" iconColor="#ec4899" onClose={onClose}>
+    <Shell title="InstaSnap" icon="bi-camera-fill" iconColor="#ec4899" onClose={onClose}>
       <form className="card-body compose-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <div className="snap-location-line">
           <i className="bi bi-geo-alt-fill"></i>
           <span>{pointLabel} · {lat.toFixed(4)}, {lng.toFixed(4)}</span>
-          <em>24h on map → Hive archive</em>
+          <em>{ttlLabel} on map → Hive archive</em>
         </div>
         <PhotoUploader
           items={photos}
@@ -397,11 +410,17 @@ function SnapModal({ data, onClose }) {
           square={false}
           inputId="snap-file-input"
           previewId="snap-photo-preview"
-          label="Add snap photos"
+          label="Add InstaSnap photos"
           hint="Up to 6 · swipe slider · drag/zoom/rotate each photo"
         />
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          <select id="snap-category" className="form-input" value={category} onChange={(e) => setCategory(e.target.value)}>
+        {!photos.length && (
+          <div className="snap-hint-line">
+            <i className="bi bi-camera"></i>
+            <span>Add at least one photo, then slide the logo right to post your InstaSnap.</span>
+          </div>
+        )}
+        <div className="insta-more-grid">
+          <select id="snap-category" className="form-input" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Snap category">
             <option value="Traffic">Traffic</option>
             <option value="Pothole">Pothole / Road</option>
             <option value="Event">Event / Meetup</option>
@@ -409,17 +428,34 @@ function SnapModal({ data, onClose }) {
             <option value="Market">Market / Food</option>
             <option value="Footage">Live Footage</option>
           </select>
+          <select id="snap-ttl" className="form-input" value={ttlMs} onChange={(e) => setTtlMs(e.target.value)} aria-label="How long the snap stays on the map">
+            <option value="21600000">On map 6 hours</option>
+            <option value="86400000">On map 24 hours</option>
+            <option value="259200000">On map 3 days</option>
+          </select>
+        </div>
+        <div className="insta-more-grid">
+          <input type="text" id="snap-place" className="form-input" placeholder="Place / area name (optional)" maxLength={60} value={placeLabel} onChange={(e) => setPlaceLabel(e.target.value)} />
           <input type="text" id="snap-tags" className="form-input" placeholder="Tags: hitec, rain" value={tags} onChange={(e) => setTags(e.target.value)} />
         </div>
         <input type="text" id="snap-caption" className="form-input" placeholder="Short caption (e.g. Clear road at Madhapur)" maxLength={80} required value={caption} onChange={(e) => setCaption(e.target.value)} />
+        <label className="compose-field">
+          <span><i className="bi bi-play-btn-fill" style={{ color: '#ef4444' }}></i> Embed video (YouTube, Vimeo or MP4 link)</span>
+          <input type="url" id="snap-video-url" className="form-input" placeholder="https://youtube.com/watch?v=… or a direct .mp4 link" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} />
+        </label>
+        {videoInfo && <VideoEmbed url={videoUrl} title="InstaSnap video preview" />}
         <LinkFields values={links} setValues={setLinks} includeW2g />
         <label className="snap-hive-toggle">
           <input type="checkbox" id="snap-to-hive" checked={postToHive} onChange={(e) => setPostToHive(e.target.checked)} />
-          <span><strong>Also post to Hive</strong> — appears on the map as a tiny hover photo for 24h, then archives in Hive with a coloured dot.</span>
+          <span><strong>Also post to Hive</strong> — appears on the map as a tiny hover photo, then archives in Hive with a coloured dot.</span>
+        </label>
+        <label className="snap-hive-toggle">
+          <input type="checkbox" id="snap-anon" checked={anon} onChange={(e) => setAnon(e.target.checked)} />
+          <span><strong>Post anonymously</strong> — your name and photo stay hidden on this snap.</span>
         </label>
         <SlideToSubmit
           id="snap-slide-submit"
-          label="Slide right to pin snap"
+          label="Slide right to post InstaSnap"
           busy={busy}
           disabled={!photos.length || !caption.trim()}
           resetKey={resetKey}
@@ -442,20 +478,21 @@ function SnapViewerModal({ data, onClose }) {
   const comments = s.comments || [];
   const liked = (s.likedBy || []).includes(st.profile.name);
   const expired = !!s.archived || isSnapExpired(s, Date.now());
-  const archivedAt = Number(s.archivedAt) || (Number(s.ts) + SNAP_TTL_MS);
-  const remain = Math.max(0, Number(s.ts) + SNAP_TTL_MS - Date.now());
+  const archivedAt = Number(s.archivedAt) || (Number(s.ts) + snapTtlMs(s));
+  const remain = Math.max(0, Number(s.ts) + snapTtlMs(s) - Date.now());
   const dist = haversineM(Number(st.coords.lat), Number(st.coords.lng), Number(s.lat), Number(s.lng));
 
   return (
     <Shell title={`${s.category} · ${s.author}`} maxWidth={440} onClose={onClose} boxClass="snap-viewer-modal">
       <div className="card-body" style={{ display: 'grid', gap: '0.75rem', overflowY: 'auto', maxHeight: '78dvh' }}>
         <div id="snap-view-meta" className="snap-viewer-meta">
-          <span>{s.time} · {fmtDist(dist)} away</span>
+          <span>{s.time} · {fmtDist(dist)} away{s.placeLabel ? ` · ${s.placeLabel}` : ''}</span>
           {expired
             ? <span className="pill-badge amber"><i className="bi bi-hourglass-bottom"></i> Expired {fmtAgo(archivedAt)} · kept {Math.ceil(Math.max(0, archivedAt + 7 * 86400000 - Date.now()) / 86400000)}d as a dot</span>
             : <span className="pill-badge emerald"><i className="bi bi-hourglass-split"></i> {Math.max(1, Math.round(remain / 3600000))}h left on map</span>}
         </div>
         <MediaSlider images={images} alt="Map Snap" imgId="snap-view-img" onOpen={(src) => openLightbox(src, s.caption || s.title || 'Map snap')} />
+        {s.videoUrl && <VideoEmbed url={s.videoUrl} title={s.caption || 'InstaSnap video'} />}
         <p id="snap-view-caption" style={{ fontSize: '0.9rem', fontWeight: 600 }}>{s.caption || s.title}</p>
         {tags.length > 0 && (
           <div className="pill-row">{tags.map((t) => <span className="pill-badge" key={t}>#{t}</span>)}</div>

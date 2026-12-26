@@ -9,6 +9,7 @@ function cleanLinks(links, fallback = {}) {
     out.push({ url: u, label: String(label || '').trim() || guessLinkLabel(u) });
   };
   if (Array.isArray(links)) links.forEach((l) => push(typeof l === 'string' ? l : l?.url, l?.label));
+  if (fallback.videoUrl) push(fallback.videoUrl, 'Embed video');
   if (fallback.w2gUrl) push(fallback.w2gUrl, 'Watch together');
   if (fallback.liveUrl) push(fallback.liveUrl, 'Live stream');
   if (fallback.youtubeUrl) push(fallback.youtubeUrl, 'YouTube');
@@ -27,8 +28,13 @@ const SNAP_DOT_COLORS = {
   Footage: '#06b6d4',
 };
 
+export function snapTtlMs(snap) {
+  const ttl = Number(snap?.ttlMs);
+  return ttl > 0 ? ttl : SNAP_TTL_MS;
+}
+
 export function isSnapExpired(snap, now = Date.now()) {
-  return !!snap && (now - Number(snap.ts || 0)) > SNAP_TTL_MS;
+  return !!snap && (now - Number(snap.ts || 0)) > snapTtlMs(snap);
 }
 
 export function snapDotColor(category) {
@@ -59,6 +65,8 @@ export function normalizePost(p = {}) {
     images: uniqueImages,
     links: cleanLinks(p.links, p),
     tags,
+    videoUrl: String(p.videoUrl || '').trim(),
+    placeLabel: String(p.placeLabel || '').trim(),
   };
 }
 
@@ -78,6 +86,9 @@ export function normalizeSnap(s = {}) {
     img: images[0] || '',
     links,
     w2gUrl: s.w2gUrl || links.find((l) => /watch2gether|w2g/i.test(l.url || '') || /watch together/i.test(l.label || ''))?.url || '',
+    videoUrl: String(s.videoUrl || '').trim(),
+    placeLabel: String(s.placeLabel || '').trim(),
+    ttlMs: Number(s.ttlMs) > 0 ? Number(s.ttlMs) : SNAP_TTL_MS,
     lat: Number(s.lat),
     lng: Number(s.lng),
     ts: Number(s.ts) || Date.now(),

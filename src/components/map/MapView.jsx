@@ -183,7 +183,7 @@ export default function MapView({ active }) {
         <button className="map-ctrl-btn" onClick={cycleMapTheme} title="Switch Map Style (OSM / Dark / Satellite / Terrain)">
           <i className="bi bi-layers"></i>
         </button>
-        <button className={`map-ctrl-btn${st.tapPinMode ? ' active' : ''}`} onClick={enableTapPinMode} title="Tap map to set your location">
+        <button className={`map-ctrl-btn${st.snapArm ? ' active' : ''}`} onClick={() => openSnapComposer()} title="Drop an InstaSnap — tap the map, or long-press anywhere">
           <i className="bi bi-pin-map"></i>
         </button>
         <button className="map-ctrl-btn sos" onClick={() => openModal('sos')} title="SOS Emergency">
@@ -200,10 +200,11 @@ export default function MapView({ active }) {
           <div id="geo-fallback-banner" className="geo-fallback-banner">
             <div>
               <strong style={{ display: 'block', color: 'var(--warning)' }}>Location Access Blocked</strong>
-              <span style={{ color: 'var(--muted)' }}>Showing community area. Allow GPS or tap the pin icon to set your spot.</span>
+              <span style={{ color: 'var(--muted)' }}>Showing community area. Allow GPS, long-press the map to drop an InstaSnap, or set your spot manually.</span>
             </div>
             <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
               <button className="btn-outline" onClick={() => requestGPS(true)}>Retry</button>
+              <button className="btn-outline" onClick={() => enableTapPinMode()} title="Tap the map once to set your location">Set my spot</button>
               <button className="btn-outline" onClick={() => store.set({ geoDenied: false })}>Dismiss</button>
             </div>
           </div>

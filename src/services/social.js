@@ -4,14 +4,14 @@ import { burstStars, logEvent, openModal, pushNotification, showProgress, showTo
 import { uploadImageToDrive } from './api.js';
 import { compressSnapImage, cropSquareImage, renderAdjustedPhoto } from '../utils/image.js';
 import {
-  SNAP_DOT_RETENTION_MS, SNAP_TTL_MS, guessLinkLabel, isSnapExpired, normalizePost, normalizeSnap, snapDotColor,
+  SNAP_DOT_RETENTION_MS, SNAP_TTL_MS, guessLinkLabel, isSnapExpired, normalizePost, normalizeSnap, snapDotColor, snapTtlMs,
 } from '../utils/models.js';
 import { displayVehicle, myVehicle, normalizeVehicle, peerIdForVehicle } from '../utils/vehicle.js';
 import { trackCoords } from '../components/map/mapController.js';
 import { pushToBackend } from './backend.js';
 import { broadcast, connectToPeer, setPeerLabel } from './peer.js';
 
-export { SNAP_TTL_MS, SNAP_DOT_RETENTION_MS, isSnapExpired, snapDotColor };
+export { SNAP_TTL_MS, SNAP_DOT_RETENTION_MS, isSnapExpired, snapDotColor, snapTtlMs };
 
 /** Auto-generated map title + caption for a temporary snap. */
 export function snapTitle(s) {
@@ -51,6 +51,7 @@ function linksFromCompose(data = {}) {
     raw.push({ url: u, label: label || guessLinkLabel(u) });
   };
   if (Array.isArray(data.links)) data.links.forEach((l) => add(typeof l === 'string' ? l : l.url, l.label));
+  add(data.videoUrl, 'Embed video');
   add(data.youtubeUrl, 'YouTube');
   add(data.instagramUrl, 'Instagram');
   add(data.liveUrl, 'Live stream');
@@ -252,6 +253,8 @@ function buildPostFromSnap(snap, st) {
     images: snap.images || [],
     links,
     tags: snap.tags || [],
+    videoUrl: snap.videoUrl || '',
+    placeLabel: snap.placeLabel || '',
     likes: Number(snap.likes || 0),
     likedBy: Array.isArray(snap.likedBy) ? snap.likedBy : [],
     comments: Array.isArray(snap.comments) ? snap.comments : [],
@@ -286,8 +289,11 @@ export async function submitMapSnap(data, file) {
     const now = Date.now();
     const snap = normalizeSnap({
       id: 'snap-' + now + '-' + Math.floor(Math.random() * 900 + 100),
-      author: st.profile.name,
-      authorPhoto: st.profile.photo,
+      author: data.anon ? 'Anonymous' : st.profile.name,
+      authorPhoto: data.anon ? '' : st.profile.photo,
+      videoUrl: String(data.videoUrl || '').trim(),
+      placeLabel: String(data.placeLabel || '').trim().slice(0, 60),
+      ttlMs: Number(data.ttlMs) > 0 ? Number(data.ttlMs) : SNAP_TTL_MS,
       category: data.category || 'Traffic',
       caption: String(data.caption || '').trim(),
       tags,
@@ -348,7 +354,7 @@ export function archiveExpiredSnaps(now = Date.now()) {
   const nextSnaps = snaps.map((raw) => {
     const s = normalizeSnap(raw);
     if (!isSnapExpired(s, now)) return raw.archived ? s : raw;
-    const archivedAt = Number(s.archivedAt) || (Number(s.ts) + SNAP_TTL_MS);
+    const archivedAt = Number(s.archivedAt) || (Number(s.ts) + snapTtlMs(s));
     const alreadyArchived = !!s.archived;
     if (!alreadyArchived) changed++;
     let hivePostId = s.hivePostId || '';
@@ -618,9 +624,11 @@ export function buildStatusGroups(st, now = Date.now()) {
       category: s.category || 'Snap',
       tags: s.tags || [],
       links: s.links || [],
+      videoUrl: s.videoUrl || '',
+      placeLabel: s.placeLabel || '',
       ts: Number(s.ts) || 0,
       archived: !!s.archived || isSnapExpired(s, now),
-      archivedAt: Number(s.archivedAt) || (Number(s.ts || 0) + SNAP_TTL_MS),
+      archivedAt: Number(s.archivedAt) || (Number(s.ts || 0) + snapTtlMs(s)),
       lat: s.lat, lng: s.lng,
       likes: Number(s.likes || 0),
       likedBy: s.likedBy || [],
@@ -709,7 +717,7 @@ export function openSnapComposer(lat = null, lng = null) {
     // Camera flow: go to the map and let the rider tap the exact spot.
     store.set({ snapArm: true, modal: null });
     switchTab('map');
-    showToast('Tap anywhere on the map to place your snap / Hive post', 'info');
+    showToast('Tap where it happened — or long-press anywhere on the map to open InstaSnap', 'info');
     return;
   }
   const la = Number(lat), lo = Number(lng);

@@ -91,7 +91,7 @@ export default function PhotoUploader({
   if (!list.length) {
     return (
       <div className="photo-uploader empty">
-        <label htmlFor={inputId} className="photo-drop">
+        <label htmlFor={inputId} className="photo-drop" onClick={(e) => { e.preventDefault(); inputRef.current?.click(); }}>
           <span className="photo-drop-icon"><i className="bi bi-camera-fill"></i></span>
           <span>
             <strong>{label}</strong>
@@ -207,7 +207,7 @@ export default function PhotoUploader({
           </button>
         ))}
         {list.length < max && (
-          <label htmlFor={inputId} className="photo-add-more" title={label}>
+          <label htmlFor={inputId} className="photo-add-more" title={label} onClick={(e) => { e.preventDefault(); inputRef.current?.click(); }}>
             {reading ? <i className="fa-solid fa-spinner fa-spin"></i> : <i className="bi bi-plus-lg"></i>}
           </label>
         )}
