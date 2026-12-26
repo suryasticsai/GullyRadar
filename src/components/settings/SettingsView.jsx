@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from '../../app/store.js';
 import { appsScriptUrl } from '../../services/api.js';
 import {
-  applyTheme, clearBackendSettings, clearLocalData, copyMyOpenId, handleSettingsAuth, saveBackendSettings,
+  applyTheme, clearBackendSettings, clearLocalData, copyMyOpenId, downloadAreaPack, handleSettingsAuth, saveBackendSettings,
   saveProfile, saveProfilePhotoItem, setAutoFollow, setNotificationsEnabled, shareInviteLink,
   testBackendConnection, toggleGhostMode,
 } from '../../services/account.js';
@@ -156,6 +156,15 @@ export default function SettingsView({ active = true }) {
                 <option value="satellite">Satellite (Esri)</option>
                 <option value="terrain">Terrain (Topo)</option>
               </select>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>Offline Area Pack</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>Cache map tiles + feed around you for no-network gullies</div>
+              </div>
+              <button type="button" className="btn-outline" onClick={(e) => downloadAreaPack({ x: e.clientX, y: e.clientY })}>
+                <i className="bi bi-download"></i> Download
+              </button>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>

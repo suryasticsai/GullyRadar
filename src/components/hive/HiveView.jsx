@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useStore } from '../../app/store.js';
 import { switchTab } from '../../app/navigation.js';
-import { openLightbox, openModal, showToast } from '../../app/ui.js';
+import { burstStars, openLightbox, openModal, showToast } from '../../app/ui.js';
+import { refreshRaginaLiveContext } from '../../services/ragina/engine.js';
 import {
   addComment, buildStatusGroups, deleteComment, deletePost, likePost, openHiveSnap, openRiderCard,
   openSnapComposer, openSnapViewer, openStatusViewer, sharePost, toggleComments,
@@ -67,6 +68,24 @@ function StatusCircles({ st, groups }) {
 
 export default function HiveView({ active = true }) {
   const st = useStore();
+  const [pulling, setPulling] = useState(false);
+  const pullRef = useRef(null);
+  const onPullStart = (e) => {
+    const el = e.currentTarget;
+    pullRef.current = el.scrollTop <= 0 ? e.touches[0].clientY : null;
+  };
+  const onPullMove = (e) => {
+    if (pullRef.current == null) return;
+    setPulling(e.touches[0].clientY - pullRef.current > 80);
+  };
+  const onPullEnd = () => {
+    if (pulling) {
+      refreshRaginaLiveContext(true);
+      showToast('Hive refreshed', 'success');
+    }
+    pullRef.current = null;
+    setPulling(false);
+  };
   const now = Date.now();
   const posts = (st.posts || []).filter((p) => !p.expiresAt || Number(p.expiresAt) > now);
   const groups = useMemo(() => buildStatusGroups(st, now), [st.snaps, st.posts, st.viewedStories, st.profile]);
@@ -79,7 +98,15 @@ export default function HiveView({ active = true }) {
   };
 
   return (
-    <section id="view-hive" className={`view-section${active ? ' active' : ''}`}>
+    <section
+      id="view-hive"
+      className={`view-section${active ? ' active' : ''}`}
+      onTouchStart={onPullStart}
+      onTouchMove={onPullMove}
+      onTouchEnd={onPullEnd}
+      onTouchCancel={onPullEnd}
+    >
+      {pulling && <div className="pull-refresh-indicator"><i className="fa-solid fa-rotate-right fa-spin"></i> Release to refresh Hive</div>}
       <div className="container-max">
         <div className="hive-topline">
           <div>
@@ -143,6 +170,8 @@ export default function HiveView({ active = true }) {
                       </div>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      {p.snapId && p.status && p.status !== 'reported' && <span className="pill-badge amber" style={{ fontSize: '.66rem' }}><i className="bi bi-signpost-split"></i> {p.status}</span>}
+                      {p.snapId && Number(p.eventAt) > 0 && <span className="pill-badge" style={{ fontSize: '.66rem' }}><i className="bi bi-calendar-event"></i> {new Date(Number(p.eventAt)).toLocaleDateString([], { day: 'numeric', month: 'short' })} · {(p.rsvps || []).length} going</span>}
                       {p.archivedSnap && <span className="pill-badge amber" style={{ fontSize: '.66rem' }}><i className="bi bi-hourglass-bottom"></i> Archived snap</span>}
                       <span className="pill-badge">{p.tag}</span>
                       {p.expiresAt ? (
@@ -179,7 +208,7 @@ export default function HiveView({ active = true }) {
                     </div>
                   )}
                   <div className="post-actions">
-                    <button className={`action-btn${liked ? ' liked' : ''}`} onClick={() => likePost(p.id)}>
+                    <button className={`action-btn${liked ? ' liked' : ''}`} onClick={(e) => { likePost(p.id); burstStars({ x: e.clientX, y: e.clientY }, 14); }}>
                       <i className={`bi bi-heart${liked ? '-fill' : ''}`}></i> {Number(p.likes || 0)}
                     </button>
                     <button className="action-btn" onClick={() => toggleComments(p.id)}>

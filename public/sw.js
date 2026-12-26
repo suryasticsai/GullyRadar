@@ -1,5 +1,5 @@
 /* GullyRadar service worker – installable, offline-ready PWA shell for the React + Vite app. */
-const VERSION = 'gullyradar-v3.0.0';
+const VERSION = 'gullyradar-v3.1.0';
 const SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 
@@ -95,4 +95,19 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data && event.data.type === 'CACHE_URLS') {
+    const port = event.ports && event.ports[0];
+    const urls = Array.isArray(event.data.urls) ? event.data.urls.slice(0, 120) : [];
+    event.waitUntil((async () => {
+      const cache = await caches.open(RUNTIME_CACHE);
+      let ok = 0;
+      for (const url of urls) {
+        try {
+          const res = await fetch(new Request(url, { mode: 'cors' }));
+          if (res && (res.ok || res.type === 'opaque')) { await cache.put(url, res.clone()); ok++; }
+        } catch (e) { /* one tile failing should not sink the pack */ }
+      }
+      try { if (port) port.postMessage({ ok, total: urls.length }); } catch (e) { /* ignore */ }
+    })());
+  }
 });

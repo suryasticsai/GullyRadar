@@ -567,3 +567,127 @@ body[data-theme="space"] { background: #030712; }
 .photo-adjust-label { display: inline-flex; align-items: center; gap: 6px; }
 .photo-tool.wide { padding: 3px 12px; }
 .hive-slider { margin-top: 10px; }
+
+/* =========================================================================
+   PHYSICS + PARALLAX PACK — spring entrances, island pill, time machine,
+   coach marks, compare slider, event/civic banners, mic pulse.
+   ========================================================================= */
+
+/* Springy modal entrance (Android-style overshoot) */
+.modal-box { animation: modalSpring 0.38s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes modalSpring {
+  from { opacity: 0; transform: translateY(16px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+.lightbox-box { animation: none; }
+
+/* Bottom-nav active pill morph */
+.bnav-btn { border-radius: 999px; transition: background 0.25s ease, color 0.25s ease, transform 0.15s ease; }
+.bnav-btn i { transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.bnav-btn.active { background: var(--primary-light); }
+.bnav-btn.active i { transform: scale(1.18) translateY(-1px); }
+.bnav-btn:active { transform: scale(0.94); }
+
+/* Replay ghost buses */
+.bus-pin.ghost { opacity: 0.62; filter: saturate(0.55); }
+.bus-pin.ghost .bus-pin-no { background: #475569; color: #fff; }
+
+/* Dynamic-island followed-bus pill */
+.bus-island {
+  position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  z-index: 640; display: flex; align-items: center; gap: 7px; cursor: pointer;
+  background: rgba(15, 23, 42, 0.88); color: #fff; border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-radius: 999px; padding: 7px 8px 7px 13px; font-size: 0.76rem; white-space: nowrap;
+  box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.55);
+  animation: islandIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  max-width: calc(100vw - 130px);
+}
+@keyframes islandIn { from { opacity: 0; transform: translateX(-50%) translateY(-14px) scale(0.9); } to { opacity: 1; transform: translateX(-50%); } }
+.bus-island strong { font-family: 'Outfit', sans-serif; }
+.bus-island span { opacity: 0.82; overflow: hidden; text-overflow: ellipsis; }
+.bus-island .fa-bus-simple { color: #fbbf24; }
+.bus-island-pulse { width: 8px; height: 8px; border-radius: 50%; background: #34d399; flex-shrink: 0; animation: islandPulse 1.6s ease-out infinite; }
+@keyframes islandPulse { 0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); } 100% { box-shadow: 0 0 0 9px rgba(52, 211, 153, 0); } }
+.bus-island-x { border: none; background: rgba(255, 255, 255, 0.16); color: #fff; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; font-size: 0.62rem; }
+
+/* Bus-as-sensor traffic hint */
+.traffic-hint-card { border-left: 4px solid var(--warning); animation: hudSlideUp 0.4s cubic-bezier(0.34, 1.4, 0.64, 1); }
+@keyframes hudSlideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+/* Time-machine replay HUD */
+.replay-hud { border-left: 4px solid #a855f7; gap: 10px; animation: hudSlideUp 0.4s cubic-bezier(0.34, 1.4, 0.64, 1); }
+.replay-play { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 50%; flex-shrink: 0; }
+.replay-label { display: flex; justify-content: space-between; gap: 8px; font-size: 0.74rem; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+.replay-range { width: 100%; accent-color: #a855f7; height: 22px; cursor: pointer; }
+
+/* First-run long-press coach mark */
+.coach-mark {
+  position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); z-index: 700;
+  display: grid; justify-items: center; gap: 6px; text-align: center; max-width: 280px;
+  background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border); border-radius: 22px; padding: 1.1rem 1.25rem;
+  box-shadow: var(--shadow-lg); animation: modalSpring 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.coach-mark strong { font-family: 'Outfit', sans-serif; font-size: 1.05rem; }
+.coach-mark span { font-size: 0.8rem; color: var(--muted); line-height: 1.45; }
+.coach-rings { position: relative; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #ec4899, #f59e0b); color: #fff; font-size: 1.5rem; }
+.coach-rings::before, .coach-rings::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(236, 72, 153, 0.55);
+  animation: coachRipple 1.8s ease-out infinite;
+}
+.coach-rings::after { animation-delay: 0.9s; }
+@keyframes coachRipple { from { transform: scale(1); opacity: 0.8; } to { transform: scale(1.9); opacity: 0; } }
+
+/* Then-vs-Now compare slider */
+.compare-wrap { position: relative; aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-alt); touch-action: pan-y; }
+.compare-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.compare-top { z-index: 1; }
+.compare-line { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 10px rgba(0, 0, 0, 0.5); display: grid; place-items: center; pointer-events: none; z-index: 3; }
+.compare-line i { background: #fff; color: #0f172a; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 0.62rem; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); }
+.compare-tag { position: absolute; top: 8px; z-index: 2; background: rgba(15, 23, 42, 0.72); color: #fff; font-size: 0.64rem; font-weight: 800; letter-spacing: 0.04em; padding: 3px 9px; border-radius: 99px; }
+.compare-tag.left { left: 8px; }
+.compare-tag.right { right: 8px; }
+.compare-range { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; z-index: 4; margin: 0; }
+
+/* Event countdown + civic banners in snap viewer */
+.event-count-banner {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: 0.78rem; font-weight: 600; color: #a855f7;
+  background: rgba(168, 85, 247, 0.12); border: 1px solid rgba(168, 85, 247, 0.35);
+  border-radius: 12px; padding: 8px 11px;
+}
+.event-count-banner.civic { color: var(--warning); background: rgba(245, 158, 11, 0.1); border-color: rgba(245, 158, 11, 0.4); }
+.event-count-banner .pill-badge { margin-left: auto; }
+
+/* Rider trust stars */
+.rider-trust { display: flex; align-items: center; gap: 8px; font-size: 0.72rem; font-weight: 600; opacity: 0.95; margin-top: 2px; }
+.rider-stars { color: #fbbf24; letter-spacing: 2px; font-size: 0.8rem; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+
+/* RAGina voice */
+.ai-mic-btn { width: 42px; height: 42px; padding: 0; display: grid; place-items: center; border-radius: 12px; flex-shrink: 0; }
+.ai-mic-btn.listening { background: rgba(239, 68, 68, 0.14); border-color: var(--danger); color: var(--danger); animation: micPulse 1.2s ease-in-out infinite; }
+@keyframes micPulse { 50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.18); } }
+
+/* Hive pull-to-refresh */
+.pull-refresh-indicator {
+  position: sticky; top: 8px; z-index: 30; display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: fit-content; margin: 0 auto 10px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 999px; padding: 7px 14px; font-size: 0.76rem; font-weight: 700; color: var(--primary);
+  box-shadow: var(--shadow); animation: hudSlideUp 0.3s ease;
+}
+
+/* Bouncier InstaSnap drop pin (multi-bounce physics keyframes) */
+@keyframes instaPinDrop {
+  0% { transform: translateY(-30px) scale(0.75); opacity: 0; }
+  45% { transform: translateY(0) scale(1); opacity: 1; }
+  62% { transform: translateY(-11px) scale(1.02); }
+  78% { transform: translateY(0) scaleY(0.9) scaleX(1.06); }
+  90% { transform: translateY(-4px) scale(1); }
+  100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-box, .bus-island, .traffic-hint-card, .replay-hud, .coach-mark,
+  .coach-rings::before, .coach-rings::after, .bus-island-pulse, .ai-mic-btn.listening { animation: none !important; }
+}

@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 
 /** Pure-canvas deep-space scene: layered parallax stars, twinkle, nebula and shooting stars. */
-export default function SpaceScene() {
+export default function SpaceScene({ bearing = 0 }) {
   const canvasRef = useRef(null);
+  const bearingRef = useRef(0);
+  useEffect(() => { bearingRef.current = Number(bearing) || 0; }, [bearing]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -85,8 +87,9 @@ export default function SpaceScene() {
           if (s.y < -4) s.y = h + 4;
           if (s.y > h + 4) s.y = -4;
         }
-        const ox = -px * s.depth * 22;
-        const oy = -py * s.depth * 14;
+        const brg = bearingRef.current || 0;
+        const ox = -px * s.depth * 22 + Math.sin((brg * Math.PI) / 180) * s.depth * 34;
+        const oy = -py * s.depth * 14 + Math.cos((brg * Math.PI) / 180) * s.depth * 10;
         const tw = 0.62 + 0.38 * Math.sin(now * 0.001 * s.twinkleSpeed + s.phase);
         const alpha = s.baseAlpha * tw;
         const x = s.x + ox;

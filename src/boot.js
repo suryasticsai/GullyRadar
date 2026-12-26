@@ -46,8 +46,15 @@ export function bootApp() {
   toggleRtcBuses();
   startYamlSync();
 
-  const deepTab = new URLSearchParams(window.location.search).get('tab');
+  const params = new URLSearchParams(window.location.search);
+  const deepTab = params.get('tab');
   if (deepTab && TABS.includes(deepTab)) switchTab(deepTab);
+
+  // Shareable deep links: ?snap=<id> opens that InstaSnap, ?bus=<route> follows it live.
+  const deepSnap = params.get('snap');
+  if (deepSnap) setTimeout(() => { openSnapViewer(deepSnap); }, 900);
+  const deepBus = params.get('bus');
+  if (deepBus) setTimeout(() => { trackBusRoute(deepBus); }, 1800);
 
   // Archive snaps older than 24h into Hive (map keeps coloured dots), then re-check periodically.
   archiveExpiredSnaps();

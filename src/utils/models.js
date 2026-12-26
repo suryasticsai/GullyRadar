@@ -67,6 +67,9 @@ export function normalizePost(p = {}) {
     tags,
     videoUrl: String(p.videoUrl || '').trim(),
     placeLabel: String(p.placeLabel || '').trim(),
+    eventAt: Number(p.eventAt) || 0,
+    rsvps: Array.isArray(p.rsvps) ? p.rsvps : [],
+    status: ['reported', 'acknowledged', 'fixed'].includes(p.status) ? p.status : 'reported',
   };
 }
 
@@ -89,6 +92,9 @@ export function normalizeSnap(s = {}) {
     videoUrl: String(s.videoUrl || '').trim(),
     placeLabel: String(s.placeLabel || '').trim(),
     ttlMs: Number(s.ttlMs) > 0 ? Number(s.ttlMs) : SNAP_TTL_MS,
+    eventAt: Number(s.eventAt) || 0,
+    rsvps: Array.isArray(s.rsvps) ? s.rsvps : [],
+    status: ['reported', 'acknowledged', 'fixed'].includes(s.status) ? s.status : 'reported',
     lat: Number(s.lat),
     lng: Number(s.lng),
     ts: Number(s.ts) || Date.now(),

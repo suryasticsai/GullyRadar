@@ -18,6 +18,58 @@ export default function RaginaView({ active = true }) {
   const [prompt, setPrompt] = useState('');
   const [headerMin, setHeaderMin] = useState(true);
   const threadRef = useRef(null);
+  const recRef = useRef(null);
+  const [listening, setListening] = useState(false);
+  const [speakingId, setSpeakingId] = useState('');
+
+  useEffect(() => () => {
+    try { recRef.current?.stop?.(); } catch { /* ignore */ }
+    try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
+  }, []);
+
+  const toggleMic = () => {
+    const SR = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
+    if (!SR) { showToast('Voice input is not supported in this browser', 'warn'); return; }
+    if (listening) { try { recRef.current?.stop(); } catch { /* ignore */ } return; }
+    const rec = new SR();
+    rec.lang = 'en-IN';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    rec.onresult = (e) => {
+      const txt = e.results?.[0]?.[0]?.transcript || '';
+      if (txt) { setPrompt(''); setHeaderMin(true); askRagina(txt); }
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    recRef.current = rec;
+    setListening(true);
+    showToast('Listening… ask RAGina about Hyderabad', 'info');
+    try { rec.start(); } catch { setListening(false); }
+  };
+
+  const speakAnswer = (entry) => {
+    try {
+      if (!window.speechSynthesis) { showToast('Speech output is not supported here', 'warn'); return; }
+      if (speakingId === entry.id) { window.speechSynthesis.cancel(); setSpeakingId(''); return; }
+      const clean = String(entry.text || '')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .replace(/\[\[fa:[^\]]+\]\]/g, '')
+        .replace(/[*_`#>]/g, ' ')
+        .replace(/\|/g, ', ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 900);
+      if (!clean) return;
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = 'en-IN';
+      u.rate = 1.02;
+      u.onend = () => setSpeakingId('');
+      u.onerror = () => setSpeakingId('');
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+      setSpeakingId(entry.id);
+    } catch { setSpeakingId(''); }
+  };
 
   useEffect(() => {
     refreshRaginaLiveContext(false);
@@ -157,6 +209,7 @@ export default function RaginaView({ active = true }) {
                         <i className={`fa-solid fa-${String(a.icon || 'bolt').replace(/[^a-z0-9-]/gi, '')}`}></i> {a.label || 'Action'}
                       </button>
                     ))}
+                    <button type="button" className="action-btn" onClick={() => speakAnswer(e)}><i className={`fa-solid fa-${speakingId === e.id ? 'stop' : 'volume-high'}`}></i> {speakingId === e.id ? 'Stop' : 'Listen'}</button>
                     <button type="button" className="action-btn" onClick={() => copyAnswerText(e)}><i className="fa-solid fa-copy"></i> Copy</button>
                     <button type="button" className="action-btn" onClick={() => exportAnswerHtml(e)}><i className="fa-solid fa-file-arrow-down"></i> Export HTML</button>
                     <button type="button" className="action-btn" onClick={() => shareAnswerText(e)}><i className="fa-solid fa-share-nodes"></i> Share</button>
@@ -191,6 +244,9 @@ export default function RaginaView({ active = true }) {
             onChange={(e) => setPrompt(e.target.value)}
             required
           />
+          <button type="button" className={`btn-outline ai-mic-btn${listening ? ' listening' : ''}`} onClick={toggleMic} aria-label={listening ? 'Stop listening' : 'Ask by voice'} title={listening ? 'Listening… tap to stop' : 'Ask RAGina by voice'}>
+            <i className={`fa-solid fa-${listening ? 'microphone-lines-slash' : 'microphone'}`}></i>
+          </button>
           <button type="submit" className="btn-primary-grad" aria-label="Ask RAGina"><i className="bi bi-send-fill"></i></button>
         </form>
       </div>

@@ -6,6 +6,7 @@ import {
 } from '../../utils/models.js';
 import { faIcon, vehicleTypeInfo } from '../../utils/icons.js';
 import { normalizeVehicle } from '../../utils/vehicle.js';
+import { getSnapshotAt } from '../../services/history.js';
 
 /* Leaflet (L) and leaflet-rotate come from the CDN scripts in index.html. */
 
@@ -333,7 +334,7 @@ function renderFromState(st, force) {
   if (stChanged('lanes') || stChanged('filter')) {
     renderLaneMarkers(st.lanes, st.filter);
   }
-  if (stChanged('rtcBuses') || stChanged('showRtcBuses') || stChanged('busOccVotes') || stChanged('myBuses') || stChanged('liveTrack')) {
+  if (stChanged('rtcBuses') || stChanged('showRtcBuses') || stChanged('busOccVotes') || stChanged('myBuses') || stChanged('liveTrack') || stChanged('replay')) {
     renderRtcMarkers(st);
   }
   if (stChanged('snaps') || stChanged('showSnaps')) {
@@ -353,6 +354,7 @@ function renderFromState(st, force) {
     busOccVotes: st.busOccVotes,
     myBuses: st.myBuses,
     liveTrack: st.liveTrack,
+    replay: st.replay,
     snaps: st.snaps,
     showSnaps: st.showSnaps,
     peerFootprints: st.peerFootprints,
@@ -435,7 +437,10 @@ function renderRtcMarkers(st) {
   rtcMarkers.forEach((m) => map.removeLayer(m));
   rtcMarkers = [];
   if (!st.showRtcBuses) return;
-  const buses = Array.isArray(st.rtcBuses) ? st.rtcBuses : [];
+  const replayMode = !!st.replay?.active;
+  const buses = replayMode
+    ? (getSnapshotAt(st.replay.ts)?.buses || [])
+    : (Array.isArray(st.rtcBuses) ? st.rtcBuses : []);
   const votes = st.busOccVotes || {};
   const myBuses = st.myBuses || [];
   const liveTrack = st.liveTrack || null;

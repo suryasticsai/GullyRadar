@@ -70,6 +70,8 @@ function loadInitial() {
     lastAiQuery: '',
     lastAiPlace: null,
     liveTrack: null,
+    replay: { active: false, ts: 0, playing: false },
+    busHistoryMeta: { from: 0, to: 0, count: 0 },
     snapArm: false,
     viewedStories: readJSON('gr_status_seen', []),
     meter: { open: false, running: false, rate: 12, km: 0, secs: 0, startAt: null, lastCoords: null },

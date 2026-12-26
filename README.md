@@ -85,6 +85,14 @@ GullyRadar is a hyperlocal community radar for Hyderabad. Open it and you see yo
 - **Rider flip-card:** the physical-card style rider profile flips to reveal a locally generated QR code for the rider's open vehicle ID
 - **Space theme:** light / dark / animated deep-space theme with layered parallax canvas stars, twinkling, nebula drift and shooting stars (respects reduced-motion)
 
+### 🚌 Bus Buddy, time machine & sensor traffic
+- **Bus Buddy alerts:** follow any live bus and get a vibration + notification when it is ~600 m and ~200 m away; a floating island pill on the map shows its distance, heading and speed
+- **Time machine:** the last hour of bus GPS is recorded on-device — scrub or play it back on the map as ghost buses
+- **Bus-as-sensor:** when 3+ live buses crawl in one spot, GullyRadar suggests a traffic InstaSnap there automatically
+- **Voice RAGina:** ask by voice (mic in the AI bar) and tap **Listen** on any answer to hear it spoken
+- **Live events & civic reports:** Event snaps carry a countdown + RSVP list; Pothole/Incident snaps move through Reported → Acknowledged → Fixed, with a Then-vs-Now compare slider when a place is snapped again
+- **Trust rider cards, SOS mesh, offline packs, deep links:** flip-cards show lane/post/snap trust stats; SOS broadcasts to connected nearby riders; Settings can cache an offline tile pack around you; `?snap=` and `?bus=` links open exactly that snap or bus follow
+
 ### 🤖 RAGina · Hyderabad AI guide
 - Curated **Hyderabad knowledge engine** in the browser: L&T Metro Red/Blue/Green lines, every station, interchanges (Ameerpet, JBS Parade Ground, MG Bus Station), TGSRTC hubs, RGIA airport options, area-to-station mapping and food streets
 - Answers render as **generative UI cards**: real tables, option rows, source notes and **clickable markdown/live links** (metro map, TGSRTC, Google Maps traffic/transit/driving, airport, biryani searches)

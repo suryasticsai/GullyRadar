@@ -2,9 +2,12 @@ import { store } from '../app/store.js';
 import { logEvent, pushNotification, showToast } from '../app/ui.js';
 import { backendFetchJson } from './api.js';
 import { writeJSON } from '../utils/storage.js';
+import { haversineM } from '../utils/format.js';
+import { recordBusSnapshot } from './history.js';
 
 let rtcTimer = null;
 const notifiedBuses = new Set();
+const buddyAlerted = new Set();
 
 export function busRouteMatches(route, number) {
   const r = String(route || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -55,6 +58,7 @@ export async function fetchRtcBusList(force = false) {
     const now = Date.now();
     const list = raw.map((b) => normalizeRtcBus(b, now)).filter(Boolean).filter(activeRtcFilter);
     store.set({ rtcBusCache: { at: now, list, rawCount: raw.length }, rtcBuses: list });
+    recordBusSnapshot(list);
     return list;
   } catch (e) {
     logEvent(`RTC live fetch failed: ${e.message}`, 'warn');
@@ -81,6 +85,30 @@ export async function fetchActiveRtcBuses() {
         }
       }
     });
+    // Bus Buddy: alert when the followed bus gets close to the rider.
+    try {
+      const stNow = store.getState();
+      const lt = stNow.liveTrack;
+      if (lt) {
+        const tracked = activeBuses.find((b) => (lt.bus && b.bus === lt.bus) || (lt.route && b.route === lt.route));
+        if (tracked) {
+          const d = haversineM(stNow.coords.lat, stNow.coords.lng, Number(tracked.lat), Number(tracked.lon));
+          const key = `${tracked.route}|${tracked.bus || ''}`;
+          if (d <= 200 && !buddyAlerted.has(key + '|200')) {
+            buddyAlerted.add(key + '|200');
+            try { navigator.vibrate?.([120, 60, 120, 60, 240]); } catch { /* ignore */ }
+            showToast(`Your bus ${tracked.route} is arriving — ~${Math.round(d)} m away`, 'success');
+            pushNotification(`Bus ${tracked.route} is arriving near you`, 'bi-bus-front-fill');
+          } else if (d <= 600 && !buddyAlerted.has(key + '|600')) {
+            buddyAlerted.add(key + '|600');
+            try { navigator.vibrate?.([80, 40, 80]); } catch { /* ignore */ }
+            showToast(`Tracked bus ${tracked.route} is ~${Math.round(d)} m away — get ready`, 'info');
+            pushNotification(`Bus ${tracked.route} about ${Math.round(d)} m away`, 'bi-bus-front');
+          }
+          if (d > 900) { buddyAlerted.delete(key + '|200'); buddyAlerted.delete(key + '|600'); }
+        }
+      }
+    } catch { /* buddy alerts are best-effort */ }
     store.set({ rtcMatchedCount: matchedCount });
     logEvent(`RTC buses synced: ${activeBuses.length} active`, 'success');
   } catch (e) {
@@ -142,4 +170,35 @@ export function removeBusNumber(number) {
   notifiedBuses.delete(number);
   store.set({ myBuses });
   fetchActiveRtcBuses();
+}
+
+
+/**
+ * Bus-as-sensor traffic detection: groups slow live buses into ~440 m grid
+ * cells. Cells with 3+ crawling buses likely indicate a jam there.
+ */
+export function detectTrafficClusters(buses) {
+  const cells = new Map();
+  (Array.isArray(buses) ? buses : []).forEach((b) => {
+    const speed = Number(b.speed_kmh) || 0;
+    if (speed >= 14) return;
+    const lat = Number(b.lat), lon = Number(b.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    const key = `${Math.round(lat / 0.004)}:${Math.round(lon / 0.004)}`;
+    if (!cells.has(key)) cells.set(key, { key, latSum: 0, lonSum: 0, speedSum: 0, count: 0, routes: new Set() });
+    const c = cells.get(key);
+    c.latSum += lat; c.lonSum += lon; c.speedSum += speed; c.count++;
+    if (b.route) c.routes.add(String(b.route));
+  });
+  return Array.from(cells.values())
+    .filter((c) => c.count >= 3)
+    .map((c) => ({
+      key: c.key,
+      lat: c.latSum / c.count,
+      lng: c.lonSum / c.count,
+      count: c.count,
+      avgSpeed: Math.round(c.speedSum / c.count),
+      routes: Array.from(c.routes).slice(0, 4),
+    }))
+    .sort((a, b2) => b2.count - a.count || a.avgSpeed - b2.avgSpeed);
 }

@@ -209,6 +209,14 @@ export function attachPeerConn(conn) {
       store.set({ posts });
       return;
     }
+    if (data && data.type === 'gr-sos') {
+      const who = data.from || peerLabelText(conn.peer);
+      const veh = data.vehicle ? ` (${data.vehicle})` : '';
+      showToast(`SOS broadcast from ${who}${veh} — nearby rider needs help`, 'error');
+      pushNotification(`SOS from ${who}${veh} — tap to view on map`, 'bi-shield-exclamation');
+      try { navigator.vibrate?.([120, 60, 120, 60, 240]); } catch { /* ignore */ }
+      return;
+    }
     if (data && data.type === 'gr-sync-delete-comment') {
       const posts = store.getState().posts.map((p) => (p.id === data.postId ? { ...p, comments: p.comments.filter((c) => c.id !== data.commentId) } : p));
       writeJSON('gr_posts', posts);

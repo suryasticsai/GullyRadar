@@ -1,16 +1,136 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { store, useStore } from '../../app/store.js';
 import { openModal, showToast } from '../../app/ui.js';
 import { requestGPS } from '../../services/location.js';
-import { toggleRtcBuses } from '../../services/rtc.js';
+import { toggleRtcBuses, detectTrafficClusters } from '../../services/rtc.js';
 import { toggleMeter, adjustMeterRate, startStopMeter, payCurrentMeterUpi, meterFare, meterClock } from '../../services/meter.js';
 import {
   initMap, destroyMap, getMap, clearNearbyPois, loadNearbyPois, cycleMapTheme, enableTapPinMode,
   refreshMapAll, recenterMap, mapZoomIn, mapZoomOut, rotateMapBy, resetMapRotation, flyTo,
-  stopTracking, setMapFilter, toggleSnaps, focusLiveTrack, stopLiveTrack,
+  stopTracking, setMapFilter, toggleSnaps, focusLiveTrack, stopLiveTrack, openInstaSnapAt,
 } from './mapController.js';
 import { openSnapComposer } from '../../services/social.js';
 import { compassLabel, fmtDist, haversineM, isValidLatLng } from '../../utils/format.js';
+import { HY_PLACES_AZ } from '../../services/ragina/guide.js';
+
+
+function nearestPlaceName(lat, lng) {
+  let best = null;
+  let bd = Infinity;
+  HY_PLACES_AZ.forEach((pl) => {
+    const d = haversineM(lat, lng, Number(pl.lat), Number(pl.lng));
+    if (d < bd) { bd = d; best = pl; }
+  });
+  return best ? best.name : 'this area';
+}
+
+/** Floating "dynamic island" pill for the followed live bus. */
+function BusIsland({ st }) {
+  const lt = st.liveTrack;
+  if (!lt || st.replay?.active) return null;
+  const buses = Array.isArray(st.rtcBuses) ? st.rtcBuses : [];
+  const bus = buses.find((b) => (lt.bus && b.bus === lt.bus) || (lt.route && String(b.route) === String(lt.route)))
+    || { route: lt.route, bus: lt.bus, lat: lt.lat, lon: lt.lon, bearing: lt.bearing, speed_kmh: lt.speed_kmh };
+  const dist = haversineM(st.coords.lat, st.coords.lng, Number(bus.lat), Number(bus.lon));
+  const bearing = Number(bus.bearing) || 0;
+  return (
+    <div className="bus-island" role="button" tabIndex={0} title="Centre map on followed bus" onClick={() => focusLiveTrack(true)}>
+      <span className="bus-island-pulse" aria-hidden="true"></span>
+      <i className="fa-solid fa-bus-simple"></i>
+      <strong>{bus.route || lt.route}</strong>
+      <span>{fmtDist(dist)} · {compassLabel(bearing)} {Math.round(bearing)}° · {Math.round(Number(bus.speed_kmh) || 0)} km/h</span>
+      <button type="button" className="bus-island-x" aria-label="Stop following bus" onClick={(e) => { e.stopPropagation(); stopLiveTrack(); }}>
+        <i className="bi bi-x-lg"></i>
+      </button>
+    </div>
+  );
+}
+
+/** Bus-as-sensor: suggest an InstaSnap where many buses are crawling. */
+function TrafficHint({ st }) {
+  const [dismissed, setDismissed] = useState(() => {
+    try { return Date.now() < Number(localStorage.getItem('gr_traffic_hint_until') || 0); } catch { return false; }
+  });
+  const cluster = useMemo(() => {
+    if (!st.showRtcBuses || st.replay?.active) return null;
+    return detectTrafficClusters(st.rtcBuses || [])[0] || null;
+  }, [st.rtcBuses, st.showRtcBuses, st.replay]);
+  if (!cluster || dismissed) return null;
+  const place = nearestPlaceName(cluster.lat, cluster.lng);
+  const dismiss = () => {
+    setDismissed(true);
+    try { localStorage.setItem('gr_traffic_hint_until', String(Date.now() + 30 * 60000)); } catch { /* ignore */ }
+  };
+  return (
+    <div className="traffic-hint-card track-hud" id="traffic-hint">
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>
+          <i className="fa-solid fa-triangle-exclamation" style={{ color: 'var(--warning)' }}></i> Traffic building near {place}
+        </div>
+        <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>
+          {cluster.count} live buses crawling here (avg {cluster.avgSpeed} km/h{cluster.routes.length ? ` · ${cluster.routes.join(', ')}` : ''})
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+        <button className="btn-primary-grad" style={{ padding: '0.45rem 0.8rem' }} onClick={() => openInstaSnapAt(cluster.lat, cluster.lng)}>
+          <i className="bi bi-camera-fill"></i> Post snap
+        </button>
+        <button className="btn-outline" onClick={dismiss} aria-label="Dismiss traffic hint"><i className="bi bi-x-lg"></i></button>
+      </div>
+    </div>
+  );
+}
+
+/** Time-machine scrubber for recorded bus history. */
+function ReplayHud({ st }) {
+  const rep = st.replay;
+  const meta = st.busHistoryMeta || { from: 0, to: 0, count: 0 };
+  useEffect(() => {
+    if (!rep?.active || !rep.playing) return undefined;
+    const iv = setInterval(() => {
+      const cur = store.getState();
+      const r = cur.replay;
+      const to = cur.busHistoryMeta?.to || Date.now();
+      const from = cur.busHistoryMeta?.from || to;
+      const step = Math.max(4000, Math.round(((to - from) || 60000) / 90));
+      const next = Math.min(to, (r.ts || to) + step);
+      store.set({ replay: { ...r, ts: next, playing: next < to } });
+    }, 650);
+    return () => clearInterval(iv);
+  }, [rep?.active, rep?.playing]);
+  if (!rep?.active) return null;
+  const fmtT = (ts) => (ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—');
+  return (
+    <div className="replay-hud track-hud" id="replay-hud">
+      <button
+        className="btn-primary-grad replay-play"
+        aria-label={rep.playing ? 'Pause replay' : 'Play replay'}
+        onClick={() => store.set({ replay: { ...store.getState().replay, playing: !store.getState().replay.playing } })}
+      >
+        <i className={`bi ${rep.playing ? 'bi-pause-fill' : 'bi-play-fill'}`}></i>
+      </button>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="replay-label">
+          <span><i className="fa-solid fa-clock-rotate-left"></i> Bus time machine · {fmtT(rep.ts || meta.to)}</span>
+          <span>{meta.count} snapshots</span>
+        </div>
+        <input
+          type="range"
+          className="replay-range"
+          min={meta.from || 0}
+          max={meta.to || 0}
+          step={2000}
+          value={rep.ts || meta.to || 0}
+          aria-label="Replay time"
+          onChange={(e) => store.set({ replay: { ...store.getState().replay, ts: Number(e.target.value), playing: false } })}
+        />
+      </div>
+      <button className="btn-outline" aria-label="Exit replay" onClick={() => store.set({ replay: { active: false, ts: 0, playing: false } })}>
+        <i className="bi bi-x-lg"></i>
+      </button>
+    </div>
+  );
+}
 
 function LiveBusHud({ st }) {
   const lt = st.liveTrack;
@@ -51,6 +171,28 @@ export default function MapView({ active }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
+  const [coach, setCoach] = useState(() => {
+    try { return localStorage.getItem('gr_coach_seen') !== '1'; } catch { return true; }
+  });
+  const dismissCoach = () => {
+    setCoach(false);
+    try { localStorage.setItem('gr_coach_seen', '1'); } catch { /* ignore */ }
+  };
+  const toggleReplay = () => {
+    const cur = store.getState();
+    if (cur.replay?.active) {
+      store.set({ replay: { active: false, ts: 0, playing: false } });
+      return;
+    }
+    const meta = cur.busHistoryMeta || {};
+    if (!cur.showRtcBuses) toggleRtcBuses();
+    if (!meta.count || meta.count < 2) {
+      showToast('Time machine is recording buses — give it a minute, then replay', 'warn');
+      return;
+    }
+    store.set({ replay: { active: true, ts: meta.to, playing: false } });
+    showToast('Time machine on — scrub the last hour of buses', 'info');
+  };
   const searchTimer = useRef(null);
 
   useEffect(() => {
@@ -117,6 +259,15 @@ export default function MapView({ active }) {
   return (
     <section id="view-map" className={`view-section${active ? ' active' : ''}`}>
       <div id="map" ref={mapRef} />
+      <BusIsland st={st} />
+      {coach && active && (
+        <div className="coach-mark" role="dialog" aria-label="Long-press tutorial">
+          <div className="coach-rings" aria-hidden="true"><i className="fa-solid fa-hand-pointer"></i></div>
+          <strong>Long-press the map</strong>
+          <span>Drop an InstaSnap anywhere — photos, links &amp; video, straight to Hive.</span>
+          <button type="button" className="btn-primary-grad" onClick={dismissCoach}>Got it</button>
+        </div>
+      )}
 
       {/* Search + Filter Chips */}
       <div className="map-overlay-top">
@@ -192,6 +343,9 @@ export default function MapView({ active }) {
         <button className="map-ctrl-btn" onClick={refreshMapAll} title="Refresh map & active buses">
           <i className="bi bi-arrow-clockwise"></i>
         </button>
+        <button className={`map-ctrl-btn${st.replay?.active ? ' active' : ''}`} id="btn-replay" onClick={toggleReplay} title="Bus time machine — replay the last hour">
+          <i className="bi bi-clock-history"></i>
+        </button>
       </div>
 
       {/* Bottom Dock */}
@@ -211,6 +365,8 @@ export default function MapView({ active }) {
         )}
 
         <div className="map-hud-stack">
+          <TrafficHint st={st} />
+          <ReplayHud st={st} />
           <LiveBusHud st={st} />
           {meter.open && (
             <div id="meter-hud" className="track-hud">

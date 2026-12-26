@@ -11,6 +11,62 @@ import { readJSON, readText, removeKey, writeJSON, writeText } from '../utils/st
 
 export const THEMES = ['light', 'dark', 'space'];
 
+function tileCoords(lat, lng, z) {
+  const n = 2 ** z;
+  const x = Math.floor(((Number(lng) + 180) / 360) * n);
+  const rad = (Number(lat) * Math.PI) / 180;
+  const y = Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n);
+  return { x, y, n };
+}
+
+/**
+ * Downloads map tiles around the rider (z14 3x3 + z15 5x5) and the YAML feed
+ * into the service-worker runtime cache via a CACHE_URLS message, so the
+ * neighbourhood still renders with no network.
+ */
+export async function downloadAreaPack(origin = null) {
+  const st = store.getState();
+  const c = st.coords || { lat: 17.385, lng: 78.4867 };
+  if (!navigator.serviceWorker?.controller) {
+    showToast('Install/open the PWA first so offline packs can be cached', 'warn');
+    return false;
+  }
+  const hosts = ['a', 'b', 'c'];
+  const urls = [];
+  [[14, 1], [15, 2]].forEach(([z, spread]) => {
+    const { x, y, n } = tileCoords(c.lat, c.lng, z);
+    for (let dx = -spread; dx <= spread; dx++) {
+      for (let dy = -spread; dy <= spread; dy++) {
+        const tx = ((x + dx) % n + n) % n;
+        const ty = Math.max(0, Math.min(n - 1, y + dy));
+        urls.push(`https://${hosts[Math.abs(dx + dy) % 3]}.tile.openstreetmap.org/${z}/${tx}/${ty}.png`);
+      }
+    }
+  });
+  try { urls.push(new URL('data/db.yml', location.href).href); } catch { /* ignore */ }
+  const progress = showProgress('Downloading offline area pack');
+  progress.update(25, `Caching ${urls.length} tiles around you…`);
+  const result = await new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => { if (!done) { done = true; resolve(v); } };
+    try {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = (e) => finish(e.data || {});
+      navigator.serviceWorker.controller.postMessage({ type: 'CACHE_URLS', urls }, [channel.port2]);
+      setTimeout(() => finish({ ok: -1 }), 25000);
+    } catch { finish({ ok: -1 }); }
+  });
+  if (result.ok >= 0) {
+    progress.done(`Offline pack ready ✓ ${result.ok}/${urls.length} tiles cached`);
+    burstStars(origin);
+    pushNotification(`Offline area pack cached (${result.ok} tiles)`, 'bi-map');
+    return true;
+  }
+  progress.update(100, 'Service worker did not answer — try again after reopening the app');
+  showToast('Offline pack failed — reopen the installed app and retry', 'warn');
+  return false;
+}
+
 export function applyTheme(theme) {
   const next = THEMES.includes(theme) ? theme : 'light';
   writeText('gr_theme', next);

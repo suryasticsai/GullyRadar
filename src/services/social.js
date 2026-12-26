@@ -255,6 +255,9 @@ function buildPostFromSnap(snap, st) {
     tags: snap.tags || [],
     videoUrl: snap.videoUrl || '',
     placeLabel: snap.placeLabel || '',
+    eventAt: Number(snap.eventAt) || 0,
+    rsvps: snap.rsvps || [],
+    status: snap.status || 'reported',
     likes: Number(snap.likes || 0),
     likedBy: Array.isArray(snap.likedBy) ? snap.likedBy : [],
     comments: Array.isArray(snap.comments) ? snap.comments : [],
@@ -294,6 +297,9 @@ export async function submitMapSnap(data, file) {
       videoUrl: String(data.videoUrl || '').trim(),
       placeLabel: String(data.placeLabel || '').trim().slice(0, 60),
       ttlMs: Number(data.ttlMs) > 0 ? Number(data.ttlMs) : SNAP_TTL_MS,
+      eventAt: Number(data.eventAt) || 0,
+      rsvps: [],
+      status: 'reported',
       category: data.category || 'Traffic',
       caption: String(data.caption || '').trim(),
       tags,
@@ -530,10 +536,48 @@ export function deletePost(id) {
   showToast('Post deleted', 'success');
 }
 
+export function toggleSnapRsvp(snapId) {
+  const st = store.getState();
+  if (!st.authUser) {
+    showToast('Sign in to RSVP', 'warn');
+    openModal('auth', { mode: 'login' });
+    return;
+  }
+  const snap = (st.snaps || []).find((x) => x.id === snapId);
+  if (!snap) return;
+  const me = st.profile.name;
+  const has = (snap.rsvps || []).includes(me);
+  const rsvps = has ? snap.rsvps.filter((n) => n !== me) : [...(snap.rsvps || []), me];
+  const snaps = st.snaps.map((x) => (x.id === snapId ? { ...x, rsvps } : x));
+  const posts = (st.posts || []).map((p) => (p.id === snap.hivePostId || p.snapId === snapId ? { ...p, rsvps } : p));
+  store.set({ snaps, posts });
+  persistSnaps(); persistPosts();
+  const updated = snaps.find((x) => x.id === snapId);
+  if (updated) broadcast({ type: 'gr-sync-snap', snap: updated });
+  showToast(has ? 'RSVP removed' : 'You are on the list — see you there', has ? 'info' : 'success');
+}
+
+export function setSnapStatus(snapId, status) {
+  if (!['reported', 'acknowledged', 'fixed'].includes(status)) return;
+  const st = store.getState();
+  if (!st.authUser) { showToast('Sign in to update this report', 'warn'); openModal('auth', { mode: 'login' }); return; }
+  const snap = (st.snaps || []).find((x) => x.id === snapId);
+  if (!snap) return;
+  const snaps = st.snaps.map((x) => (x.id === snapId ? { ...x, status } : x));
+  const posts = (st.posts || []).map((p) => (p.id === snap.hivePostId || p.snapId === snapId ? { ...p, status } : p));
+  store.set({ snaps, posts });
+  persistSnaps(); persistPosts();
+  const updated = snaps.find((x) => x.id === snapId);
+  if (updated) broadcast({ type: 'gr-sync-snap', snap: updated });
+  showToast(status === 'fixed' ? 'Marked fixed — thank you!' : status === 'acknowledged' ? 'Marked as acknowledged' : 'Reopened', 'success');
+  pushNotification(`Report "${snap.caption || snap.category}" is now ${status}`, 'bi-signpost-split');
+}
+
 export async function sharePost(id) {
   const p = store.getState().posts.find((x) => x.id === id);
   if (!p) return;
-  const text = `GullyRadar · ${p.title}\n${p.body}${p.lat != null ? `\nhttps://maps.google.com/?q=${p.lat},${p.lng}` : ''}`;
+  const deep = p.snapId ? `\n${location.origin}${location.pathname}?snap=${encodeURIComponent(p.snapId)}` : '';
+  const text = `GullyRadar · ${p.title}\n${p.body}${p.lat != null ? `\nhttps://maps.google.com/?q=${p.lat},${p.lng}` : ''}${deep}`;
   if (navigator.share) {
     try { await navigator.share({ title: p.title, text }); return; } catch { /* cancelled */ }
   }
@@ -626,6 +670,9 @@ export function buildStatusGroups(st, now = Date.now()) {
       links: s.links || [],
       videoUrl: s.videoUrl || '',
       placeLabel: s.placeLabel || '',
+      eventAt: Number(s.eventAt) || 0,
+      rsvps: s.rsvps || [],
+      status: s.status || 'reported',
       ts: Number(s.ts) || 0,
       archived: !!s.archived || isSnapExpired(s, now),
       archivedAt: Number(s.archivedAt) || (Number(s.ts || 0) + snapTtlMs(s)),

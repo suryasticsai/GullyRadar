@@ -8,12 +8,14 @@ import {
 } from '../../services/account.js';
 import { addBusNumber, removeBusNumber, toggleRtcBuses } from '../../services/rtc.js';
 import {
-  addSnapComment, addComment, buildStatusGroups, likePost, likeSnap, markStoriesSeen,
+  addSnapComment, addComment, buildStatusGroups, likePost, likeSnap, markStoriesSeen, setSnapStatus, toggleSnapRsvp,
   openHiveSnap, submitMapSnap, submitNewLane, submitNewPost,
 } from '../../services/social.js';
 import { triggerInstallPrompt } from '../../services/pwa.js';
+import { broadcast } from '../../services/peer.js';
+import { myVehicle } from '../../utils/vehicle.js';
 import { setMapTheme, trackCoords, flyTo } from '../map/mapController.js';
-import { fmtDist, fmtAgo, haversineM } from '../../utils/format.js';
+import { fmtDist, fmtAgo, fmtExpiresIn, haversineM } from '../../utils/format.js';
 import { SNAP_TTL_MS, isSnapExpired, snapTtlMs } from '../../utils/models.js';
 import { embedInfo } from '../../utils/video.js';
 import { makeQrDataUrl } from '../../utils/qr.js';
@@ -353,6 +355,18 @@ function SosModal({ onClose }) {
         <button className="btn-outline" style={{ justifyContent: 'center', padding: '0.7rem' }} onClick={alert}>
           <i className="bi bi-share-fill"></i> Share Live Location + Alert Contact
         </button>
+        <button
+          className="btn-outline"
+          style={{ justifyContent: 'center', padding: '0.7rem', borderColor: 'var(--danger)', color: 'var(--danger)' }}
+          onClick={() => {
+            try { navigator.vibrate?.([100, 50, 100, 50, 200]); } catch { /* ignore */ }
+            broadcast({ type: 'gr-sos', from: st.profile.name, vehicle: myVehicle(st.profile), lat: Number(st.coords.lat), lng: Number(st.coords.lng), ts: Date.now() });
+            showToast('SOS broadcast to connected nearby riders', 'error');
+            logEvent(`SOS mesh broadcast at ${Number(st.coords.lat).toFixed(5)}, ${Number(st.coords.lng).toFixed(5)}`, 'error');
+          }}
+        >
+          <i className="bi bi-broadcast-pin"></i> Broadcast SOS to Nearby Riders
+        </button>
       </div>
     </Shell>
   );
@@ -367,6 +381,7 @@ function SnapModal({ data, onClose }) {
   const [placeLabel, setPlaceLabel] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
   const [ttlMs, setTtlMs] = useState('86400000');
+  const [eventAt, setEventAt] = useState('');
   const [anon, setAnon] = useState(false);
   const [links, setLinks] = useState({ youtubeUrl: '', instagramUrl: '', liveUrl: '', linkUrl: '', w2gUrl: '' });
   const [postToHive, setPostToHive] = useState(true);
@@ -389,6 +404,7 @@ function SnapModal({ data, onClose }) {
     const res = await submitMapSnap({
       category, caption: caption.trim(), tags, ...links, postToHive, lat, lng, photoItems: photos,
       videoUrl: videoUrl.trim(), placeLabel: placeLabel.trim(), ttlMs: Number(ttlMs), anon,
+      eventAt: category === 'Event' && eventAt ? new Date(eventAt).getTime() : 0,
     }, null);
     setBusy(false);
     if (res) onClose();
@@ -438,6 +454,12 @@ function SnapModal({ data, onClose }) {
           <input type="text" id="snap-place" className="form-input" placeholder="Place / area name (optional)" maxLength={60} value={placeLabel} onChange={(e) => setPlaceLabel(e.target.value)} />
           <input type="text" id="snap-tags" className="form-input" placeholder="Tags: hitec, rain" value={tags} onChange={(e) => setTags(e.target.value)} />
         </div>
+        {category === 'Event' && (
+          <label className="compose-field">
+            <span><i className="bi bi-calendar-event" style={{ color: '#a855f7' }}></i> Event date &amp; time (shows a live countdown + RSVP)</span>
+            <input type="datetime-local" id="snap-event-at" className="form-input" value={eventAt} onChange={(e) => setEventAt(e.target.value)} />
+          </label>
+        )}
         <input type="text" id="snap-caption" className="form-input" placeholder="Short caption (e.g. Clear road at Madhapur)" maxLength={80} required value={caption} onChange={(e) => setCaption(e.target.value)} />
         <label className="compose-field">
           <span><i className="bi bi-play-btn-fill" style={{ color: '#ef4444' }}></i> Embed video (YouTube, Vimeo or MP4 link)</span>
@@ -466,11 +488,31 @@ function SnapModal({ data, onClose }) {
   );
 }
 
+function CompareSlider({ nowImg, thenImg, thenLabel = 'Then' }) {
+  const [pct, setPct] = useState(58);
+  if (!nowImg || !thenImg) return null;
+  return (
+    <div className="compare-wrap" aria-label="Then and now comparison">
+      <img className="compare-img" src={thenImg} alt="Earlier snap at this spot" loading="lazy" />
+      <img className="compare-img compare-top" src={nowImg} alt="Current snap" loading="lazy" style={{ clipPath: `inset(0 ${100 - pct}% 0 0)` }} />
+      <span className="compare-tag left">Now</span>
+      <span className="compare-tag right">{thenLabel}</span>
+      <div className="compare-line" style={{ left: `${pct}%` }} aria-hidden="true"><i className="bi bi-chevron-expand-vertical"></i></div>
+      <input type="range" className="compare-range" min="4" max="96" value={pct} aria-label="Compare earlier and current snap" onChange={(e) => setPct(Number(e.target.value))} />
+    </div>
+  );
+}
+
 function SnapViewerModal({ data, onClose }) {
   const st = useStore();
   const liveSnap = (st.snaps || []).find((x) => x.id === data?.snap?.id);
   const s = liveSnap || data?.snap;
   const [comment, setComment] = useState('');
+  const [nowTick, setNowTick] = useState(Date.now());
+  useEffect(() => {
+    const iv = setInterval(() => setNowTick(Date.now()), 20000);
+    return () => clearInterval(iv);
+  }, []);
   if (!s) return null;
   const images = Array.isArray(s.images) && s.images.length ? s.images : (s.img ? [s.img] : []);
   const links = Array.isArray(s.links) ? s.links : [];
@@ -481,6 +523,15 @@ function SnapViewerModal({ data, onClose }) {
   const archivedAt = Number(s.archivedAt) || (Number(s.ts) + snapTtlMs(s));
   const remain = Math.max(0, Number(s.ts) + snapTtlMs(s) - Date.now());
   const dist = haversineM(Number(st.coords.lat), Number(st.coords.lng), Number(s.lat), Number(s.lng));
+  const eventAt = Number(s.eventAt) || 0;
+  const eventFuture = eventAt > nowTick;
+  const rsvped = (s.rsvps || []).includes(st.profile.name);
+  const civicStatus = s.status || 'reported';
+  const isCivic = s.category === 'Pothole' || s.category === 'Incident';
+  const predecessor = (st.snaps || [])
+    .filter((x) => x.id !== s.id && Number(x.ts) < Number(s.ts) && (x.images?.length || x.img)
+      && haversineM(Number(s.lat), Number(s.lng), Number(x.lat), Number(x.lng)) < 220)
+    .sort((a, b) => Number(b.ts) - Number(a.ts))[0] || null;
 
   return (
     <Shell title={`${s.category} · ${s.author}`} maxWidth={440} onClose={onClose} boxClass="snap-viewer-modal">
@@ -491,7 +542,33 @@ function SnapViewerModal({ data, onClose }) {
             ? <span className="pill-badge amber"><i className="bi bi-hourglass-bottom"></i> Expired {fmtAgo(archivedAt)} · kept {Math.ceil(Math.max(0, archivedAt + 7 * 86400000 - Date.now()) / 86400000)}d as a dot</span>
             : <span className="pill-badge emerald"><i className="bi bi-hourglass-split"></i> {Math.max(1, Math.round(remain / 3600000))}h left on map</span>}
         </div>
+        {s.category === 'Event' && eventAt > 0 && (
+          <div className="event-count-banner">
+            <i className="bi bi-calendar-event-fill"></i>
+            <span>{eventFuture ? <>Starts in <strong>{fmtExpiresIn(eventAt - nowTick)}</strong> · {new Date(eventAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</> : <>Event started {fmtAgo(eventAt)}</>}</span>
+            <span className="pill-badge">{(s.rsvps || []).length} going</span>
+          </div>
+        )}
+        {isCivic && (
+          <div className="event-count-banner civic">
+            <i className="bi bi-signpost-split-fill"></i>
+            <span>Community report: <strong>{civicStatus}</strong></span>
+            {st.authUser && civicStatus !== 'fixed' && (
+              <>
+                {civicStatus === 'reported' && <button type="button" className="action-btn" onClick={() => setSnapStatus(s.id, 'acknowledged')}>Acknowledge</button>}
+                <button type="button" className="action-btn" onClick={() => setSnapStatus(s.id, 'fixed')}><i className="bi bi-check-lg"></i> Mark fixed</button>
+              </>
+            )}
+          </div>
+        )}
         <MediaSlider images={images} alt="Map Snap" imgId="snap-view-img" onOpen={(src) => openLightbox(src, s.caption || s.title || 'Map snap')} />
+        {predecessor && (
+          <CompareSlider
+            nowImg={images[0]}
+            thenImg={(predecessor.images && predecessor.images[0]) || predecessor.img}
+            thenLabel={predecessor.time || 'Then'}
+          />
+        )}
         {s.videoUrl && <VideoEmbed url={s.videoUrl} title={s.caption || 'InstaSnap video'} />}
         <p id="snap-view-caption" style={{ fontSize: '0.9rem', fontWeight: 600 }}>{s.caption || s.title}</p>
         {tags.length > 0 && (
@@ -512,6 +589,11 @@ function SnapViewerModal({ data, onClose }) {
             <i className={`bi bi-heart${liked ? '-fill' : ''}`}></i> {Number(s.likes || 0)}
           </button>
           <span className="action-btn" style={{ cursor: 'default' }}><i className="bi bi-chat"></i> {comments.length}</span>
+          {s.category === 'Event' && (
+            <button type="button" className={`action-btn${rsvped ? ' liked' : ''}`} onClick={() => toggleSnapRsvp(s.id)}>
+              <i className={`bi ${rsvped ? 'bi-calendar-check-fill' : 'bi-calendar-plus'}`}></i> {rsvped ? 'Going' : "I'm going"} · {(s.rsvps || []).length}
+            </button>
+          )}
           {s.hivePostId && (
             <button className="action-btn" onClick={() => openHiveSnap(s.id)}><i className="bi bi-chat-square-heart"></i> Open in Hive</button>
           )}
@@ -818,6 +900,11 @@ function RiderModal({ data, onClose }) {
     profile: `https://suryasticsai.github.io/GullyRadar/?rider=${encodeURIComponent(name)}`,
   });
   const qrSrc = useMemo(() => makeQrDataUrl(qrPayload, 4, 2), [qrPayload]);
+  const trustLanes = (st.lanes || []).filter((l) => l.driver === name || (vehicle && l.plate === vehicle)).length;
+  const trustPosts = (st.posts || []).filter((p) => p.author === name).length;
+  const trustSnaps = (st.snaps || []).filter((x) => x.author === name).length;
+  const trustScore = trustLanes * 2 + trustPosts + trustSnaps;
+  const trustStars = trustScore >= 10 ? 5 : trustScore >= 6 ? 4 : trustScore >= 3 ? 3 : trustScore >= 1 ? 2 : 1;
 
   const shareCard = async () => {
     const text = `GullyRadar rider card · ${name}${vehicle ? ` · Open ID ${vehicle}` : ''} · https://suryasticsai.github.io/GullyRadar/`;
@@ -857,6 +944,14 @@ function RiderModal({ data, onClose }) {
               </div>
             </div>
             <p className="rider-bio">{profile.bio || 'No bio yet — tap Edit details to personalise your card.'}</p>
+            <div className="rider-trust" aria-label={`Trust ${trustStars} of 5`}>
+              <span className="rider-stars" aria-hidden="true">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <i key={n} className={`fa-${n <= trustStars ? 'solid' : 'regular'} fa-star`}></i>
+                ))}
+              </span>
+              <span>{trustLanes} lane{trustLanes === 1 ? '' : 's'} hosted · {trustPosts} Hive post{trustPosts === 1 ? '' : 's'} · {trustSnaps} snap{trustSnaps === 1 ? '' : 's'}</span>
+            </div>
             <div className="rider-card-foot">
               <span><i className="bi bi-geo-alt-fill"></i> Hyderabad</span>
               <span className="rider-flip-hint"><i className="bi bi-arrow-repeat"></i> Tap to flip for QR</span>

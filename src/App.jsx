@@ -23,7 +23,7 @@ export default function App() {
 
   return (
     <>
-      {st.theme === 'space' && <SpaceScene />}
+      {st.theme === 'space' && <SpaceScene bearing={st.mapUi?.bearing || 0} />}
       <Splash />
       <div className="app-shell">
         <Header />
